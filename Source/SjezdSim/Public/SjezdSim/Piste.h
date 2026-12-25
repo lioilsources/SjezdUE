@@ -1,5 +1,6 @@
 // Track 1, the downhill piste: axis, gates, reference line, surface.
 #pragma once
+#include "SjezdSim/Api.h"
 #include "SjezdSim/TrackFrame.h"
 
 namespace sjezd {
@@ -8,7 +9,7 @@ struct Gate {
 	double s, uc, hw;
 };
 
-struct Piste {
+struct SJEZD_API Piste {
 	Piste();
 	TrackFrame frame;
 	std::vector<Gate> gates;

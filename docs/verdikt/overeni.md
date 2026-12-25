@@ -2,9 +2,20 @@
 
 | Místo v plánu | Stav | Jak to je |
 |---|---|---|
-| 5.1 Xcode | otevřené, riziko | Na stroji je Xcode 27.3 a macOS 27.2.1. Epic pro 5.9 uvádí Xcode 26.1.1 a macOS 14.5 až 15, verzi 26.4 označuje za nefunkční. O Xcode 27 a macOS 27 dokumentace nic neříká (hledáno 2026-12-25). |
-| 5.3, 5.4 MCP a příkazy enginu | neověřeno | Engine není nainstalovaný. Obaly `sjezdue ue …` jsou přepsané z plánu a nikdy neběžely. |
-| 8 `FPSemantics`, vlastní PCH | neověřeno | Zapsané v `SjezdSim.Build.cs`, přeložené zatím jen přes `clang++`. |
+| 5.1 Xcode, macOS | vyřešeno | Xcode 27.3 na macOS 27.2.1 engine přeloží. `Engine/Config/Apple/Apple_SDK.json` povoluje Xcode 15.2 až 27.9, doporučuje 26.1.1. Od Xcode 26 je potřeba zvlášť Metal Toolchain (`xcodebuild -downloadComponent MetalToolchain`, 839 MB), jinak balíček spadne na shaderech. |
+| 5.4 příkazy enginu | vyřešeno pro `build`, `test`, `levels` | Tvary z plánu platí. Navíc `-UBADisableRemote`: akcelerátor překladu jinak naslouchá na síti. `ue test` věří jen zprávě `index.json`. |
+| 5.3 MCP | vyřešeno | Pluginy se jmenují `ModelContextProtocol` a `ToolsetRegistry`, sady `…Toolset`. Server se sám nespouští (`bAutoStartServer`), zapíná ho `Config/DefaultEditorPerProjectUserSettings.ini`. Port je 8017, protože 8000 bývá obsazený. Naslouchá jen na 127.0.0.1. Zkouška přes `sjezdue mcp call` prošla: výpis nástrojů, krychle, snímek, smazání, oba testy, `GetSpec`. Server nabízí jen 4 obecné nástroje, ostatní se volají přes `call_tool`. Během delší úlohy editoru volání odmítne, stačí zopakovat. |
+| 5.3 vlastní nástroj | registrace ověřena | Modul s commandlety se musí načítat ve fázi `Default` (jinak engine commandlet nenajde), registr nástrojů ale vzniká až po startu enginu: registrace proto čeká na `GetOnPostEngineInit()`. |
+| 5.2 Virtual Shadow Maps | vyřešeno | Vypnuté v `DefaultEngine.ini` spolu s Nanite, HW ray tracingem a MegaLights. |
+| UR17 analytika | vyřešeno | Proměnná `ModelContextProtocol.EnableAnalytics` existuje a je vypnutá. Engine navíc ve výchozím stavu posílá hlášení pádů a statistiky použití; vypíná to `Config/DefaultEditorSettings.ini`, hlídá test `Sjezd.Config.Privacy`. Jeden pád cooku před vypnutím se k serveru Epicu připojil. |
+| pluginy | odchylka od 5.3 | Místo `All Toolsets` je `DisableEnginePluginsByDefault` a jen pět sad nástrojů. Plugin `Cascade` musí zůstat zapnutý: bez něj hlásí `RendererSettings` chybu a commandlety končí kódem 1. |
+| balíček a MCP | vyřešeno | `ToolsetRegistry` přidává své manifesty do každého cooku, i když je plugin jen pro editor, a cook pak spadne. Pomáhá `DirectoriesToNeverCook`. |
+| 8 `FPSemantics`, vlastní PCH | vyřešeno | Modul se s `Precise` a vlastním PCH přeloží. `SJEZDSIM_API` z enginu v jádře použít nejde (rozbalí se na `DLLEXPORT` z hlaviček enginu), proto vlastní makro v `Api.h`. |
+| 8 shoda enginu se `simcli` | platí na bit | Otisky všech 18 běhů jsou v enginu stejné jako v `simcli --hash`. |
 | 8 shoda s Pythonem | platí lépe, než plán čekal | Na tomhle Macu je výstup `simcli --json` shodný s `sjezd_golden.json` na bajt (čísla zaokrouhlená jako v refsim). |
 | 9.3 FOV | zjištěno z webu | Web bere FOV jako vodorovné (`FOVMODE_HORIZONTAL_FIXED`), na výšku svislé. Unreal ho má taky vodorovně, na šířku se tedy hodnoty použijí přímo, bez přepočtu z kap. 9.3. |
 | 5.1 disk pro engine | rozhodnuto | Externí disk je HFS+ rozlišující velikost písmen, engine proto půjde do obrazu disku s APFS, který na něm leží (`hdiutil attach` po restartu). Stroj zůstává MacBook Pro s 32 GB; M2 s 16 GB zamítl Ol1n 25. 12. |
+| 5.4 balíček | vyřešeno | `-archive` na Macu zkopíruje aplikaci bez obsahu a knihoven, proto se používá jen `-stagingdirectory`. |
+| UQ5 bundle id | rozhodnuto | `com.ol1n.sjezdue` podle společných pravidel, ne `now.olin.sjezdue` z plánu. |
+| 5.2 SM5 a SM6 | zjištěno | Na M1 Pro engine SM6 odmítne a jede v SM5; balíček se proto sestavuje jen pro SM5. |
+| 5.2 shadery nad limit M1 | vyřešeno | Příprava PSO dopředu hlásila 4 shadery, které se nevejdou do paměti M1 (49 152 B, limit 32 768 B). Hra je nepoužívá: bez přípravy globálních shaderů (`r.PSOPrecache.GlobalShaders=0`) je chyb nula. Které to jsou, se nezjišťovalo. |

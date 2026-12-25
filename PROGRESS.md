@@ -8,9 +8,9 @@ Velikost S = 1, M = 2, L = 4 body. **hotovo** jen s důkazem, který jde spustit
 
 | Milník | Hotovo (body) | Čeká na Ol1na | Rozpracováno | Zbývá |
 |---|---|---|---|---|
-| U0 | 2 / 10 | 2 | 2 | 4 |
+| U0 | 10 / 10 | 0 | 0 | 0 |
 | U1 | 6 / 6 | 0 | 0 | 0 |
-| U2 | 5 / 6 | 0 | 0 | 1 |
+| U2 | 6 / 6 | 0 | 0 | 0 |
 | U3 | 0 / 4 | 0 | 0 | 4 |
 | U4 | 0 / 4 | 0 | 0 | 4 |
 | U5 | 0 / 4 | 0 | 0 | 4 |
@@ -19,7 +19,6 @@ Velikost S = 1, M = 2, L = 4 body. **hotovo** jen s důkazem, který jde spustit
 
 ## Odchylky a výklady plánu
 
-- U1 a U2 (bez enginu) předběhly U0 podle výjimky v kap. 15: engine na stroji není.
 - Směr aero polohy a stabilizace v refsim nejsou; hodnoty jsou ze Spec kap. 8.2 a 8.3 přímo v `Sled.cpp`.
 - Odraz od sítě (`netBounce`) v refsim není, vyložený stejně jako na webu: zpět na okraj trati, 8 m/s.
 - `spec sync` bere soubory z commitu, ne z pracovní kopie repa Sjezd.
@@ -27,24 +26,24 @@ Velikost S = 1, M = 2, L = 4 body. **hotovo** jen s důkazem, který jde spustit
 
 ## Tempo
 
-- 2026-12-25: 13 bodů
+- 2026-12-25: 22 bodů
 
 ## Položky
 
 | Id | Název | Vel. | Stav | Hotovo | Důkaz |
 |---|---|---|---|---|---|
 | U0-1 | doctor, repo, LFS, CLAUDE.md, kostra sjezdue | M | hotovo | 2026-12-25 | sjezdue doctor; docs/verdikt/env.yaml |
-| U0-0 | příprava stroje: engine 5.9, Xcode, místo na disku (kap. 5.1) | M | čeká na Ol1na |  | sjezdue doctor hlásí FAIL |
-| U0-2 | projekt z textu, tři moduly, prázdná mapa z commandletu | M | wip |  | hotový jen modul SjezdSim a cíle, enginem nepřeložené |
-| U0-3 | ue build a ue test bez okna | S | todo |  |  |
-| U0-4 | balíček pro Mac se spustí | S | todo |  |  |
-| U0-5 | MCP: .mcp.json, pluginy, zkouška, SjezdToolset s GetSpec | M | todo |  |  |
+| U0-0 | příprava stroje: engine 5.9, Xcode, místo na disku (kap. 5.1) | M | hotovo | 2026-12-25 | engine 5.9.0 na externím disku, Xcode 27.3; sjezdue doctor |
+| U0-2 | projekt z textu, tři moduly, prázdná mapa z commandletu | M | hotovo | 2026-12-25 | sjezdue ue build; sjezdue ue levels |
+| U0-3 | ue build a ue test bez okna | S | hotovo | 2026-12-25 | sjezdue ue build; sjezdue ue test: 2 prošly |
+| U0-4 | balíček pro Mac se spustí | S | hotovo | 2026-12-25 | sjezdue ue package --platform mac; sjezdue ue smoke |
+| U0-5 | MCP: .mcp.json, pluginy, zkouška, SjezdToolset s GetSpec | M | hotovo | 2026-12-25 | sjezdue mcp call: krychle, snímek, GetSpec |
 | U1-1 | spec sync, spec gen | S | hotovo | 2026-12-25 | sjezdue test (spec gen: up to date) |
 | U1-2 | jádro sjezd: TrackFrame, brány, fyzika, skok, režimy, start bota, jezdec | L | hotovo | 2026-12-25 | sjezdue sim golden: 6/6 běhů sjezd* |
 | U1-3 | simcli, determinismus, TrackFrame proti tabulce kap. 5 | S | hotovo | 2026-12-25 | sjezdue sim selftest |
 | U2-1 | jádro koryto: profil, fyzika, tři sady parametrů, jezdci, pády | L | hotovo | 2026-12-25 | sjezdue sim golden: 18/18 |
 | U2-2 | spojitost profilu, TrackFrame proti tabulce kap. 7 | S | hotovo | 2026-12-25 | sjezdue sim selftest |
-| U2-3 | test Sjezd.Sim.Golden uvnitř enginu, 18/18 | S | todo |  |  |
+| U2-3 | test Sjezd.Sim.Golden uvnitř enginu, 18/18 | S | hotovo | 2026-12-25 | sjezdue ue test: 18/18 otisků na bit shodných se simcli |
 | U3-1 | šedý Unreal | L | todo |  |  |
 | U4-1 | Wow: Černá stěna, pak STOP | L | todo |  |  |
 | U5-1 | Wow: Kotlina | L | todo |  |  |

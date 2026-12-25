@@ -1,6 +1,7 @@
 #pragma STDC FP_CONTRACT OFF
 #include "SjezdSim/Run.h"
 #include "SjezdSim/Const.h"
+#include <cstring>
 
 namespace sjezd {
 
@@ -47,6 +48,23 @@ RunResult run_golden(int i, const Piste& piste, const Trough& trough) {
 	if (r.ski) r.skiState = run_ski(i, piste);
 	else r.sledState = run_sled(i - 6, trough);
 	return r;
+}
+
+uint64_t fingerprint(const RunResult& r) {
+	uint64_t h = 1469598103934665603ull;
+	auto add = [&h](double x) {
+		uint64_t b;
+		std::memcpy(&b, &x, sizeof b);
+		for (int i = 0; i < 8; ++i) h = (h ^ ((b >> (8 * i)) & 0xff)) * 1099511628211ull;
+	};
+	if (r.ski) {
+		const SkiState& s = r.skiState;
+		for (double x : {s.s, s.u, s.v, s.psi, s.cx, s.post, s.t, s.vmax, s.gmax, s.time_exact, double(s.steps)}) add(x);
+	} else {
+		const SledState& s = r.sledState;
+		for (double x : {s.s, s.u, s.vs, s.vu, s.cx, s.t, s.vmax, s.gmax, s.beta_max, s.time_exact, double(s.steps)}) add(x);
+	}
+	return h;
 }
 
 } // namespace sjezd

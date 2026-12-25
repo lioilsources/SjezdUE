@@ -1,5 +1,6 @@
 // The 18 golden scenarios (spec ch. 16.1) and the guiding hand. Shared by simcli and the engine test.
 #pragma once
+#include "SjezdSim/Api.h"
 #include "SjezdSim/Bot.h"
 #include "SjezdSim/Math.h"
 
@@ -19,8 +20,10 @@ struct RunResult {
 };
 
 constexpr int GOLDEN_RUNS = 18;
-const char* golden_name(int i);
+SJEZD_API const char* golden_name(int i);
 /** Simulate one golden scenario from the start to the finish or crash. */
-RunResult run_golden(int i, const Piste& piste, const Trough& trough);
+SJEZD_API RunResult run_golden(int i, const Piste& piste, const Trough& trough);
+/** FNV-1a over the exact bits of the final state, to compare builds. */
+SJEZD_API uint64_t fingerprint(const RunResult& r);
 
 } // namespace sjezd

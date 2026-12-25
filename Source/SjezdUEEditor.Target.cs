@@ -7,6 +7,6 @@ public class SjezdUEEditorTarget : TargetRules
 		Type = TargetType.Editor;
 		DefaultBuildSettings = BuildSettingsVersion.Latest;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
-		ExtraModuleNames.Add("SjezdSim");
+		ExtraModuleNames.AddRange(new[] { "SjezdSim", "SjezdGame", "SjezdEditor" });
 	}
 }
