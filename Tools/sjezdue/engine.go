@@ -91,6 +91,11 @@ func toolVersion(name string, args ...string) string {
 	return version.FindString(string(out))
 }
 
+func commandOutput(name string, args ...string) string {
+	out, _ := exec.Command(name, args...).Output()
+	return strings.TrimSpace(string(out))
+}
+
 func major(v string) int {
 	n, _ := strconv.Atoi(strings.SplitN(v, ".", 2)[0])
 	return n
@@ -124,6 +129,11 @@ func doctor() error {
 		add(t[0], v, v != "", "missing")
 	}
 	add("go", strings.TrimPrefix(runtime.Version(), "go"), true, "")
+	mem := commandOutput("sysctl", "-n", "hw.memsize")
+	bytesRAM, _ := strconv.ParseUint(mem, 10, 64)
+	add("memory_gb", strconv.FormatUint(bytesRAM>>30, 10), bytesRAM>>30 >= 32, "Epic: minimum 16 GB, recommended 32 GB")
+	_, err = os.Stat("sjezdue.UPROJECT")
+	add("case_insensitive_volume", strconv.FormatBool(err == nil), err == nil, "keep the engine and the project on a case-insensitive APFS volume")
 	var fs syscall.Statfs_t
 	if err := syscall.Statfs(".", &fs); err != nil {
 		return err
@@ -135,7 +145,7 @@ func doctor() error {
 		if !c.OK {
 			mark = "FAIL"
 		}
-		fmt.Printf("%s %-13s %s %s\n", mark, c.Name, c.Value, c.Note)
+		fmt.Printf("%s %-23s %s %s\n", mark, c.Name, c.Value, c.Note)
 	}
 	return writeYAML("docs/verdikt/env.yaml", map[string]any{"checks": checks})
 }
