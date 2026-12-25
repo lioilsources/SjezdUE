@@ -70,6 +70,12 @@ func ue(sub string, args []string) error {
 		}
 	case "smoke":
 		return ueSmoke()
+	case "shots", "bench", "video":
+		tier := flag(args, "--tier")
+		if tier == "" {
+			tier = "Plynula"
+		}
+		return ueCapture(sub, tier, editor, project, root)
 	case "package":
 		platform := map[string]string{"mac": "Mac", "ios": "IOS", "android": "Android"}[flag(args, "--platform")]
 		if platform != "" {
@@ -80,7 +86,7 @@ func ue(sub string, args []string) error {
 				"-ubtargs=-WaitMutex -UBADisableRemote").Run()
 		}
 	}
-	return errors.New("usage: ue build | test | levels | smoke | editor | run <map> | package --platform mac|ios|android")
+	return errors.New("usage: ue build | test | levels | smoke | shots | bench | video [--tier Plynula|Wow] | editor | run <map> | package --platform mac|ios|android")
 }
 
 // ueTest runs the automation tests and trusts only the report: the editor exits 0 even when it ran nothing.
@@ -115,6 +121,56 @@ func ueTest(editor, project, report string) error {
 		return errors.New("engine tests failed, see run/ue-test.log")
 	}
 	return compareHashes(out)
+}
+
+// ueCapture runs the game unattended: comparison shots, a ride of all disciplines by key presses with frame times,
+// or a short video. The game quits by itself.
+func ueCapture(kind, tier, editor, project, root string) error {
+	targets := map[string]string{
+		"shots": filepath.Join(root, "docs/shots/ue", tier),
+		"bench": filepath.Join(root, "run/bench-"+tier+".json"),
+		"video": filepath.Join(root, "run/video-"+tier),
+	}
+	target := targets[kind]
+	size := []string{"-ResX=1920", "-ResY=1200"}
+	if kind == "video" {
+		size = []string{"-ResX=1280", "-ResY=800"}
+	}
+	if err := os.RemoveAll(target); err != nil {
+		return err
+	}
+	name := map[string]string{"shots": "Shots", "bench": "Bench", "video": "Video"}[kind]
+	args := append([]string{project, "/Game/Maps/Seda", "-game", "-windowed", "-unattended", "-nosplash", "-stdout", "-FullStdOutLogOutput",
+		"-SjezdTier=" + tier, "-Sjezd" + name + "=" + target}, size...)
+	out, runErr := exec.Command(editor, args...).CombinedOutput()
+	logFile := "run/ue-" + kind + ".log"
+	if err := os.WriteFile(logFile, out, 0o644); err != nil {
+		return err
+	}
+	if bad := bytes.Count(out, []byte(": Error: ")); bad > 0 || runErr != nil {
+		return fmt.Errorf("%d error lines, see %s: %v", bad, logFile, runErr)
+	}
+	switch kind {
+	case "bench":
+		data, err := os.ReadFile(target)
+		if err != nil {
+			return err
+		}
+		fmt.Print(string(data))
+	case "video":
+		return command("ffmpeg", "-y", "-loglevel", "error", "-framerate", "30", "-i", filepath.Join(target, "%05d.png"),
+			"-c:v", "libx264", "-crf", "23", "-pix_fmt", "yuv420p", target+".mp4").Run()
+	case "shots":
+		shots, err := filepath.Glob(filepath.Join(target, "*.png"))
+		if err != nil {
+			return err
+		}
+		fmt.Printf("ue shots: %d images\n", len(shots))
+		if len(shots) != 16 {
+			return errors.New("16 images expected, see " + logFile)
+		}
+	}
+	return nil
 }
 
 // ueSmoke starts the packaged Mac app, lets it run for a while and fails when it dies or logs an error.

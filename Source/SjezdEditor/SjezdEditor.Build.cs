@@ -5,6 +5,6 @@ public class SjezdEditor : ModuleRules
 	public SjezdEditor(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
-		PrivateDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "UnrealEd", "ToolsetCore", "ToolsetRegistry", "SjezdSim", "SjezdGame" });
+		PrivateDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "UnrealEd", "MaterialEditor", "ToolsetCore", "ToolsetRegistry", "SjezdSim", "SjezdGame" });
 	}
 }

@@ -1,2 +1,4 @@
 # Every binary file in Content/: where it comes from and its licence (plan UR5, UR16).
 - {path: Maps/Seda.umap, generator: "sjezdue ue levels", licence: own}
+- {path: Materials/M_Seda.uasset, generator: "sjezdue ue levels", licence: own}
+- {path: Materials/M_SedaDuch.uasset, generator: "sjezdue ue levels", licence: own}

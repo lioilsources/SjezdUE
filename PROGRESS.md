@@ -11,7 +11,7 @@ Velikost S = 1, M = 2, L = 4 body. **hotovo** jen s důkazem, který jde spustit
 | U0 | 10 / 10 | 0 | 0 | 0 |
 | U1 | 6 / 6 | 0 | 0 | 0 |
 | U2 | 6 / 6 | 0 | 0 | 0 |
-| U3 | 0 / 4 | 0 | 0 | 4 |
+| U3 | 4 / 4 | 0 | 0 | 0 |
 | U4 | 0 / 4 | 0 | 0 | 4 |
 | U5 | 0 / 4 | 0 | 0 | 4 |
 | U6 | 0 / 4 | 0 | 0 | 4 |
@@ -26,7 +26,7 @@ Velikost S = 1, M = 2, L = 4 body. **hotovo** jen s důkazem, který jde spustit
 
 ## Tempo
 
-- 2026-12-25: 22 bodů
+- 2026-12-25: 26 bodů
 
 ## Položky
 
@@ -44,7 +44,7 @@ Velikost S = 1, M = 2, L = 4 body. **hotovo** jen s důkazem, který jde spustit
 | U2-1 | jádro koryto: profil, fyzika, tři sady parametrů, jezdci, pády | L | hotovo | 2026-12-25 | sjezdue sim golden: 18/18 |
 | U2-2 | spojitost profilu, TrackFrame proti tabulce kap. 7 | S | hotovo | 2026-12-25 | sjezdue sim selftest |
 | U2-3 | test Sjezd.Sim.Golden uvnitř enginu, 18/18 | S | hotovo | 2026-12-25 | sjezdue ue test: 18/18 otisků na bit shodných se simcli |
-| U3-1 | šedý Unreal | L | todo |  |  |
+| U3-1 | šedý Unreal | L | hotovo | 2026-12-25 | sjezdue ue test: 7 prošlo; sjezdue ue bench: 8/8 jízd klávesami, 100–104 fps; docs/shots/ue/Plynula |
 | U4-1 | Wow: Černá stěna, pak STOP | L | todo |  |  |
 | U5-1 | Wow: Kotlina | L | todo |  |  |
 | U6-1 | telefon, pak STOP | L | todo |  |  |
