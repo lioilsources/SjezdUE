@@ -3,6 +3,14 @@ golden_simcli:
     - value: 18/18
       at: 2026-12-25T11:41
       spec_id: 71ea6275
+u3_plynula_fps_min_prumer:
+    - value: "100.2"
+      at: 2026-12-25T21:31
+      spec_id: 71ea6275
+u3_plynula_ms_p95_max:
+    - value: "10.31"
+      at: 2026-12-25T21:31
+      spec_id: 71ea6275
 ue_build_s:
     - value: "13.5"
       at: 2026-12-25T17:27
@@ -19,6 +27,18 @@ ue_build_s:
     - value: "257.1"
       at: 2026-12-25T18:37
       spec_id: 71ea6275
+    - value: "334.7"
+      at: 2026-12-25T20:46
+      spec_id: 71ea6275
+    - value: "182.2"
+      at: 2026-12-25T20:57
+      spec_id: 71ea6275
+    - value: "152.6"
+      at: 2026-12-25T21:05
+      spec_id: 71ea6275
+    - value: "193.0"
+      at: 2026-12-25T21:20
+      spec_id: 71ea6275
 ue_package_mac_s:
     - value: "921.0"
       at: 2026-12-25T19:19
@@ -28,6 +48,9 @@ ue_package_mac_s:
       spec_id: 71ea6275
     - value: "1058.4"
       at: 2026-12-25T20:19
+      spec_id: 71ea6275
+    - value: "737.2"
+      at: 2026-12-25T21:46
       spec_id: 71ea6275
 ue_test_s:
     - value: "566.3"
@@ -47,4 +70,7 @@ ue_test_s:
       spec_id: 71ea6275
     - value: "248.5"
       at: 2026-12-25T19:30
+      spec_id: 71ea6275
+    - value: "257.5"
+      at: 2026-12-25T20:50
       spec_id: 71ea6275

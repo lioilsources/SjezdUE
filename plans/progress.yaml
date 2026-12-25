@@ -21,7 +21,7 @@ items:
   - {id: U2-1, milestone: U2, name: "jádro koryto: profil, fyzika, tři sady parametrů, jezdci, pády", size: L, status: hotovo, done: 2026-12-25, evidence: "sjezdue sim golden: 18/18"}
   - {id: U2-2, milestone: U2, name: "spojitost profilu, TrackFrame proti tabulce kap. 7", size: S, status: hotovo, done: 2026-12-25, evidence: "sjezdue sim selftest"}
   - {id: U2-3, milestone: U2, name: "test Sjezd.Sim.Golden uvnitř enginu, 18/18", size: S, status: hotovo, done: 2026-12-25, evidence: "sjezdue ue test: 18/18 otisků na bit shodných se simcli"}
-  - {id: U3-1, milestone: U3, name: "šedý Unreal", size: L, status: todo}
+  - {id: U3-1, milestone: U3, name: "šedý Unreal", size: L, status: hotovo, done: 2026-12-25, evidence: "sjezdue ue test: 7 prošlo; sjezdue ue bench: 8/8 jízd klávesami, 100–104 fps; docs/shots/ue/Plynula"}
   - {id: U4-1, milestone: U4, name: "Wow: Černá stěna, pak STOP", size: L, status: todo}
   - {id: U5-1, milestone: U5, name: "Wow: Kotlina", size: L, status: todo}
   - {id: U6-1, milestone: U6, name: "telefon, pak STOP", size: L, status: todo}

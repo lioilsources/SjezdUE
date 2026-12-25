@@ -19,3 +19,8 @@
 | UQ5 bundle id | rozhodnuto | `com.ol1n.sjezdue` podle společných pravidel, ne `now.olin.sjezdue` z plánu. |
 | 5.2 SM5 a SM6 | zjištěno | Na M1 Pro engine SM6 odmítne a jede v SM5; balíček se proto sestavuje jen pro SM5. |
 | 5.2 shadery nad limit M1 | vyřešeno | Příprava PSO dopředu hlásila 4 shadery, které se nevejdou do paměti M1 (49 152 B, limit 32 768 B). Hra je nepoužívá: bez přípravy globálních shaderů (`r.PSOPrecache.GlobalShaders=0`) je chyb nula. Které to jsou, se nezjišťovalo. |
+| 10.2 síť za běhu | platí | `UDynamicMeshComponent` je v modulu enginu, plugin netřeba. Obě tratě (144 dílů) se postaví za běhu, UV má plnou přesnost. |
+| 10.1 terén | odchylka | Místo pásu podél osy je mřížka z výšky nejbližší trati: pás ±(W/2 + 300 m) by se v zatáčkách s poloměrem 90 m překlápěl přes sebe. |
+| 10.5 materiály jako kód | platí | `UMaterialEditingLibrary` a uzel `Custom` fungují z commandletu i s `-nullrhi`. |
+| 11.1 stupně | platí | Seznamy proměnných jsou v `Config/DefaultSjezdTiers.ini`; předpona `Default` je nutná, aby se soubor dostal do balíčku. |
+| 9.1 obloha | zjištěno | `SkyAtmosphere` je pod obzorem černá, z kopce je to vidět. Zakrývá to výšková mlha. |

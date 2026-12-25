@@ -1,0 +1,217 @@
+#include "View/SSjezdHud.h"
+
+#include "Rendering/DrawElements.h"
+#include "SjezdSim/Const.h"
+#include "Styling/CoreStyle.h"
+#include "View/SjezdTexts.h"
+#include "View/SjezdTiers.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/SOverlay.h"
+#include "Widgets/Text/STextBlock.h"
+
+namespace SjezdHudDetail
+{
+	const TCHAR* const DisciplineKeys[SJEZD_DISCIPLINES] = {TEXT("disc.sjezd"), TEXT("disc.bob"), TEXT("disc.skeleton"), TEXT("disc.sane")};
+	const TCHAR* const ControlKeys[SJEZD_DISCIPLINES] = {
+		TEXT("ready.controls.ski"), TEXT("ready.controls.bob"), TEXT("ready.controls.skeleton"), TEXT("ready.controls.luge")};
+
+	FString Tr(const TCHAR* Key) { return SjezdTexts::Get(Key).ToString(); }
+
+	FString Clock(double Seconds)
+	{
+		const int32 Ms = FMath::RoundToInt32(Seconds * 1000.0);
+		return Ms >= 60000 ? FString::Printf(TEXT("%d:%02d.%03d"), Ms / 60000, Ms / 1000 % 60, Ms % 1000) : FString::Printf(TEXT("%d.%03d"), Ms / 1000, Ms % 1000);
+	}
+
+	const TCHAR* CrashKey(sjezd::CrashKind Kind)
+	{
+		switch (Kind)
+		{
+		case sjezd::CrashKind::Net: return TEXT("crash.net");
+		case sjezd::CrashKind::Landing: return TEXT("crash.landing");
+		case sjezd::CrashKind::Flip: return TEXT("crash.flip");
+		case sjezd::CrashKind::Wall: return TEXT("crash.crash");
+		case sjezd::CrashKind::InnerWall: return TEXT("crash.innerCrash");
+		case sjezd::CrashKind::WallFall: return TEXT("crash.wallFall");
+		case sjezd::CrashKind::None: break;
+		}
+		return TEXT("crash.gate");
+	}
+}
+
+using namespace SjezdHudDetail;
+
+void SSjezdHud::Construct(const FArguments&, const FSjezdHudModel* InModel)
+{
+	Model = InModel;
+	auto Text = [](int32 Size, TFunction<FText()> Get, const char* Weight = "Bold")
+	{
+		return SNew(STextBlock)
+			.Font(FCoreStyle::GetDefaultFontStyle(Weight, Size))
+			.ColorAndOpacity(FLinearColor::White)
+			.ShadowOffset(FVector2D(1.5, 1.5))
+			.ShadowColorAndOpacity(FLinearColor(0, 0, 0, 0.75))
+			.Text_Lambda(MoveTemp(Get));
+	};
+	auto Time = [this] { return FText::FromString(Clock(Model->Session->Run().Live().Time)); };
+	auto Speed = [this] { return FText::FromString(FString::Printf(TEXT("%.0f %s"), Model->Session->Pose().V * 3.6, *Tr(TEXT("hud.speed")))); };
+	auto Count = [this]
+	{
+		const int32 N = Model->Session->Count();
+		return N > 0 ? FText::AsNumber(N) : FText::GetEmpty();
+	};
+	SetVisibility(TAttribute<EVisibility>::CreateLambda([this] { return Model->bHidden ? EVisibility::Hidden : EVisibility::HitTestInvisible; }));
+	ChildSlot
+	[
+		SNew(SOverlay)
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0, 24)[Text(34, Time)]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0, 80)
+		[
+			SNew(STextBlock)
+			.Font(FCoreStyle::GetDefaultFontStyle("Bold", 24))
+			.ShadowOffset(FVector2D(1.5, 1.5))
+			.ShadowColorAndOpacity(FLinearColor(0, 0, 0, 0.75))
+			.ColorAndOpacity(this, &SSjezdHud::SplitColor)
+			.Text(this, &SSjezdHud::Split)
+		]
+		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(32, 28)[Text(44, Speed)]
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(28, 24)[Text(17, [this] { return Info(); })]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[Text(110, Count)]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+		[
+			SNew(SBorder)
+			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+			.BorderBackgroundColor(FLinearColor(0.01f, 0.02f, 0.04f, 0.78f))
+			.Padding(FMargin(36, 24))
+			.Visibility_Lambda([this] { return Card().IsEmpty() ? EVisibility::Hidden : EVisibility::HitTestInvisible; })
+			[Text(20, [this] { return Card(); }, "Regular")]
+		]
+		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(28, 24)[Text(13, [this] { return Debug(); }, "Mono")]
+	];
+}
+
+double SSjezdHud::SplitDelta() const
+{
+	const FSjezdLive Live = Model->Session->Run().Live();
+	const auto& Ghost = Model->Session->Ghost().Final.Splits;
+	const int32 N = Live.Splits.Num();
+	return N > 0 && N <= Ghost.Num() ? Live.Splits[N - 1] - Ghost[N - 1] : 0.0;
+}
+
+FText SSjezdHud::Split() const
+{
+	// shown for 2 s after each split
+	const FSjezdLive Live = Model->Session->Run().Live();
+	if (Model->Session->Phase != ESjezdPhase::Run || Live.Splits.IsEmpty() || Live.Time - Live.Splits.Last() > 2.0) return FText::GetEmpty();
+	return FText::FromString(FString::Printf(TEXT("%+.2f"), SplitDelta()));
+}
+
+FSlateColor SSjezdHud::SplitColor() const
+{
+	return SplitDelta() <= 0.0 ? FLinearColor(0.15f, 0.9f, 0.25f) : FLinearColor(1.0f, 0.15f, 0.1f);
+}
+
+FText SSjezdHud::Info() const
+{
+	const FSjezdSession& Ses = *Model->Session;
+	const FSjezdLive Live = Ses.Run().Live();
+	FString S = Tr(DisciplineKeys[static_cast<int32>(Ses.Discipline)]) + TEXT(" · ") + Tr(Ses.bAssisted ? TEXT("mode.assisted") : TEXT("mode.manual"));
+	if (Live.Gates > 0)
+	{
+		S += FString::Printf(TEXT("\n%s %d/%d"), *Tr(TEXT("hud.gates")), Live.GatesPassed, Live.Gates);
+		if (Live.Missed > 0) S += FString::Printf(TEXT(" · %d %s"), Live.Missed, *Tr(TEXT("hud.missed")));
+	}
+	else
+	{
+		S += FString::Printf(TEXT("\n%.1f %s"), Live.G, *Tr(TEXT("hud.g")));
+	}
+	if (Ses.Phase == ESjezdPhase::Run)
+	{
+		for (const auto& [bOn, Key] : {TPair<bool, const TCHAR*>(Live.bSkid, TEXT("hud.skid")), {Live.bAir, TEXT("hud.air")}, {Live.bPushing, TEXT("hud.push")},
+				 {Live.bStab, TEXT("hud.stab")}, {Live.bHit, TEXT("hud.hit")}})
+		{
+			if (bOn) S += TEXT("\n") + Tr(Key);
+		}
+	}
+	return FText::FromString(S);
+}
+
+FText SSjezdHud::Card() const
+{
+	const FSjezdSession& Ses = *Model->Session;
+	if (Model->bPaused) return SjezdTexts::Get(TEXT("pause"));
+	TArray<FString> L;
+	if (Ses.Phase == ESjezdPhase::Ready)
+	{
+		L = {Tr(DisciplineKeys[static_cast<int32>(Ses.Discipline)]), Tr(ControlKeys[static_cast<int32>(Ses.Discipline)]),
+			Tr(Ses.bAssisted ? TEXT("mode.assisted.hint") : TEXT("mode.manual.hint")), TEXT(""), Tr(TEXT("ready.space")), Tr(TEXT("menu.keys"))};
+		return FText::FromString(FString::Join(L, TEXT("\n")));
+	}
+	const bool bEnd = Ses.Phase == ESjezdPhase::Outrun || (Ses.Phase == ESjezdPhase::Crash && Ses.PhaseT > FSjezdSession::CrashFade) || Ses.Phase == ESjezdPhase::Dnf;
+	if (!bEnd) return FText::GetEmpty();
+
+	const FSjezdLive Live = Ses.Run().Live();
+	if (Ses.Phase == ESjezdPhase::Outrun)
+	{
+		L.Add(Tr(TEXT("result.finish")) + TEXT("  ") + Clock(Ses.Result.Time));
+		L.Add(FString::Printf(TEXT("%s: %+.2f"), *Tr(TEXT("result.vsGhost")), Ses.Result.Time - Ses.Ghost().Final.Time));
+		if (Ses.Result.Penalty > 0.0) L.Add(FString::Printf(TEXT("%s: +%.1f s"), *Tr(TEXT("result.penalty")), Ses.Result.Penalty));
+	}
+	else
+	{
+		L.Add(Tr(TEXT("result.dnf")));
+		L.Add(FString::Printf(TEXT("%s %s %.0f m"), *Tr(CrashKey(Ses.Result.Crash)), *Tr(TEXT("crash.at")), Ses.Result.S));
+	}
+	auto Join = [](const auto& Values, auto Format)
+	{
+		TArray<FString> Parts;
+		for (double V : Values) Parts.Add(Format(V));
+		return FString::Join(Parts, TEXT(" · "));
+	};
+	if (!Live.Splits.IsEmpty()) L.Add(Tr(TEXT("result.splits")) + TEXT(": ") + Join(Live.Splits, Clock));
+	L.Add(FString::Printf(TEXT("%s: %.1f km/h"), *Tr(TEXT("result.vmax")), Live.Vmax * 3.6));
+	L.Add(FString::Printf(TEXT("%s: %.1f"), *Tr(TEXT("result.gmax")), Live.Gmax));
+	if (!Live.Jumps.IsEmpty()) L.Add(Tr(TEXT("result.jumps")) + TEXT(": ") + Join(Live.Jumps, [](double V) { return FString::Printf(TEXT("%.1f m"), V); }));
+	L.Append({TEXT(""), Tr(TEXT("result.again"))});
+	return FText::FromString(FString::Join(L, TEXT("\n")));
+}
+
+FText SSjezdHud::Debug() const
+{
+	if (!Model->bDebug) return FText::GetEmpty();
+	const FSjezdSession& Ses = *Model->Session;
+	const FSjezdPose P = Ses.Pose();
+	const FSjezdLive Live = Ses.Run().Live();
+	static const TCHAR* const Phases[] = {TEXT("READY"), TEXT("COUNTDOWN"), TEXT("RUN"), TEXT("OUTRUN"), TEXT("CRASH"), TEXT("DNF")};
+	return FText::FromString(FString::Printf(
+		TEXT("%.0f fps  %.2f ms\nsteps %d\nspec %hs\n%s\n%s%s\ns %.1f  lat %+.2f  y %.2f\npsi %+.3f  beta %+.2f\nv %.2f  G %.2f\ncx %+.2f  cy %+.2f"),
+		Model->FrameMs > 0.0 ? 1000.0 / Model->FrameMs : 0.0, Model->FrameMs, Model->Steps, sjezd::SPEC_ID, *SjezdTiers::Current(),
+		Phases[static_cast<int32>(Ses.Phase)], Live.bSkid ? TEXT(" SKID") : TEXT(""), P.S, P.Lat, P.Y, P.Psi, P.Beta, P.V, Live.G,
+		Model->Input->Last.Cx, Model->Input->Last.Cy));
+}
+
+int32 SSjezdHud::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& Culling, FSlateWindowElementList& Out,
+	int32 Layer, const FWidgetStyle& Style, bool bParentEnabled) const
+{
+	const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
+	const FVector2D Size = Geometry.GetLocalSize();
+	auto Box = [&](FVector2D At, FVector2D Extent, const FLinearColor& Color)
+	{
+		FSlateDrawElement::MakeBox(Out, Layer, Geometry.ToPaintGeometry(FVector2f(Extent), FSlateLayoutTransform(FVector2f(At))), White, ESlateDrawEffect::None, Color);
+	};
+	const FSjezdSession& Ses = *Model->Session;
+	// crash: fade to white
+	if (Ses.Phase == ESjezdPhase::Crash) Box(FVector2D::ZeroVector, Size, FLinearColor(1, 1, 1, 0.85 * FMath::Min(1.0, Ses.PhaseT / FSjezdSession::CrashFade)));
+	// progress along the track
+	const double Done = FMath::Clamp(Ses.Pose().S / FSjezdTracks::Get().Finish(Ses.Discipline), 0.0, 1.0);
+	Box({0, Size.Y - 6}, {Size.X, 6}, FLinearColor(0, 0, 0, 0.35));
+	Box({0, Size.Y - 6}, {Size.X * Done, 6}, FLinearColor(1.0f, 0.35f, 0.02f, 1.0f));
+	// centre of mass
+	constexpr double Half = 44.0;
+	const FVector2D Centre(Half + 28, Size.Y - Half - 34);
+	Box(Centre - FVector2D(Half, Half), FVector2D(Half, Half) * 2, FLinearColor(0, 0, 0, 0.3));
+	Box(Centre - FVector2D(Half, 0.5), {2 * Half, 1}, FLinearColor(1, 1, 1, 0.35));
+	Box(Centre - FVector2D(0.5, Half), {1, 2 * Half}, FLinearColor(1, 1, 1, 0.35));
+	Box(Centre + FVector2D(Model->Input->Last.Cx, -Model->Input->Last.Cy) * (Half - 7) - FVector2D(7, 7), {14, 14}, FLinearColor(1.0f, 0.35f, 0.02f, 1.0f));
+	return SCompoundWidget::OnPaint(Args, Geometry, Culling, Out, Layer + 1, Style, bParentEnabled);
+}
