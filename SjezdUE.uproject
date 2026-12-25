@@ -1,0 +1,9 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.9",
+	"Category": "",
+	"Description": "Sjezd in Unreal Engine: engine test on the same core and tracks",
+	"Modules": [
+		{ "Name": "SjezdSim", "Type": "Runtime", "LoadingPhase": "Default" }
+	]
+}

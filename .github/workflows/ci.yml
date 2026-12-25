@@ -1,0 +1,17 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      # no `spec gen` check here: another libm may differ from macOS in the last bit of the dumped data
+      - run: go test ./Tools/sjezdue
+      - run: go run ./Tools/sjezdue sim golden
+      - run: go run ./Tools/sjezdue sim selftest

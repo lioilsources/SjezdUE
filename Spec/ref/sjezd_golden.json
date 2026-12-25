@@ -1,0 +1,376 @@
+{
+ "sjezd": {
+  "finished": true,
+  "crash": null,
+  "time": 41.121,
+  "splits": [
+   13.78,
+   23.15,
+   32.26
+  ],
+  "vmax": 138.0,
+  "v_fin": 137.7,
+  "gmax": 1.98,
+  "missed": 0,
+  "jumps": [
+   {
+    "s": 173.9,
+    "length": 39.8,
+    "air": 1.29,
+    "v_imp": 5.26,
+    "pre": 1.0
+   },
+   {
+    "s": 1080.9,
+    "length": 43.0,
+    "air": 1.22,
+    "v_imp": 5.18,
+    "pre": 1.0
+   }
+  ]
+ },
+ "sjezd_bez_predskoku": {
+  "finished": true,
+  "crash": null,
+  "time": 41.575,
+  "splits": [
+   13.89,
+   23.4,
+   32.54
+  ],
+  "vmax": 133.6,
+  "v_fin": 133.5,
+  "gmax": 1.95,
+  "missed": 0,
+  "jumps": [
+   {
+    "s": 170.0,
+    "length": 56.7,
+    "air": 1.85,
+    "v_imp": 7.44,
+    "pre": 0.0
+   },
+   {
+    "s": 1075.9,
+    "length": 64.4,
+    "air": 1.85,
+    "v_imp": 7.76,
+    "pre": 0.0
+   }
+  ]
+ },
+ "sjezd_bez_vajicka": {
+  "finished": true,
+  "crash": null,
+  "time": 52.504,
+  "splits": [
+   15.05,
+   27.34,
+   39.84
+  ],
+  "vmax": 107.6,
+  "v_fin": 95.7,
+  "gmax": 1.32,
+  "missed": 0,
+  "jumps": [
+   {
+    "s": 173.9,
+    "length": 27.5,
+    "air": 1.04,
+    "v_imp": 3.88,
+    "pre": 1.0
+   },
+   {
+    "s": 1080.9,
+    "length": 14.3,
+    "air": 0.62,
+    "v_imp": 1.52,
+    "pre": 1.0
+   }
+  ]
+ },
+ "sjezd_asistovany": {
+  "finished": true,
+  "crash": null,
+  "time": 41.192,
+  "splits": [
+   13.8,
+   23.19,
+   32.31
+  ],
+  "vmax": 137.3,
+  "v_fin": 137.0,
+  "gmax": 1.97,
+  "missed": 0,
+  "jumps": [
+   {
+    "s": 173.1,
+    "length": 43.2,
+    "air": 1.4,
+    "v_imp": 5.68,
+    "pre": 0.8
+   },
+   {
+    "s": 1080.1,
+    "length": 46.7,
+    "air": 1.33,
+    "v_imp": 5.63,
+    "pre": 0.8
+   }
+  ]
+ },
+ "sjezd_bez_rizeni": {
+  "finished": false,
+  "crash": "sit u=-21.1 s=335",
+  "time": 14.421,
+  "splits": [
+   13.99
+  ],
+  "vmax": 130.2,
+  "v_fin": 128.8,
+  "gmax": 1.45,
+  "missed": 1,
+  "jumps": [
+   {
+    "s": 170.0,
+    "length": 56.9,
+    "air": 1.85,
+    "v_imp": 7.49,
+    "pre": 0.0
+   }
+  ]
+ },
+ "sjezd_bez_rizeni_asist": {
+  "finished": true,
+  "crash": null,
+  "time": 52.563,
+  "splits": [
+   15.07,
+   27.38,
+   39.9
+  ],
+  "vmax": 107.5,
+  "v_fin": 95.7,
+  "gmax": 1.34,
+  "missed": 0,
+  "jumps": [
+   {
+    "s": 173.1,
+    "length": 30.2,
+    "air": 1.15,
+    "v_imp": 4.26,
+    "pre": 0.8
+   },
+   {
+    "s": 1079.9,
+    "length": 15.8,
+    "air": 0.69,
+    "v_imp": 1.66,
+    "pre": 0.8
+   }
+  ]
+ },
+ "bob": {
+  "finished": true,
+  "crash": null,
+  "time": 47.354,
+  "splits": [
+   17.52,
+   29.44,
+   38.95
+  ],
+  "vmax": 119.2,
+  "v_fin": 115.5,
+  "gmax": 2.98,
+  "hits": 0,
+  "lip_hits": 0,
+  "beta_max": 74.6,
+  "v_clock": 25.3
+ },
+ "bob_bez_aero": {
+  "finished": true,
+  "crash": null,
+  "time": 47.567,
+  "splits": [
+   17.54,
+   29.52,
+   39.09
+  ],
+  "vmax": 118.1,
+  "v_fin": 114.2,
+  "gmax": 2.91,
+  "hits": 0,
+  "lip_hits": 0,
+  "beta_max": 73.6,
+  "v_clock": 25.3
+ },
+ "bob_bez_rizeni": {
+  "finished": false,
+  "crash": "prevraceni na hrane s=961 vw=4.4",
+  "time": 46.667,
+  "splits": [
+   18.03,
+   30.46,
+   40.56
+  ],
+  "vmax": 114.0,
+  "v_fin": 99.1,
+  "gmax": 3.97,
+  "hits": 9,
+  "lip_hits": 2,
+  "beta_max": 95.0,
+  "v_clock": 25.3
+ },
+ "bob_bez_rizeni_asist": {
+  "finished": true,
+  "crash": null,
+  "time": 49.408,
+  "splits": [
+   17.89,
+   30.35,
+   40.45
+  ],
+  "vmax": 112.8,
+  "v_fin": 106.6,
+  "gmax": 3.27,
+  "hits": 1,
+  "lip_hits": 0,
+  "beta_max": 87.8,
+  "v_clock": 25.3
+ },
+ "skeleton": {
+  "finished": true,
+  "crash": null,
+  "time": 48.213,
+  "splits": [
+   17.73,
+   29.87,
+   39.63
+  ],
+  "vmax": 116.9,
+  "v_fin": 113.1,
+  "gmax": 3.14,
+  "hits": 0,
+  "lip_hits": 0,
+  "beta_max": 83.9,
+  "v_clock": 26.7
+ },
+ "skeleton_bez_aero": {
+  "finished": true,
+  "crash": null,
+  "time": 48.413,
+  "splits": [
+   17.75,
+   29.95,
+   39.77
+  ],
+  "vmax": 115.9,
+  "v_fin": 111.9,
+  "gmax": 3.08,
+  "hits": 0,
+  "lip_hits": 0,
+  "beta_max": 83.1,
+  "v_clock": 26.7
+ },
+ "skeleton_bez_rizeni": {
+  "finished": false,
+  "crash": "prevraceni na hrane s=963 vw=3.4",
+  "time": 46.354,
+  "splits": [
+   17.98,
+   30.39,
+   40.33
+  ],
+  "vmax": 115.9,
+  "v_fin": 102.3,
+  "gmax": 3.92,
+  "hits": 6,
+  "lip_hits": 1,
+  "beta_max": 95.0,
+  "v_clock": 26.7
+ },
+ "skeleton_bez_rizeni_asist": {
+  "finished": true,
+  "crash": null,
+  "time": 49.346,
+  "splits": [
+   17.95,
+   30.42,
+   40.45
+  ],
+  "vmax": 113.8,
+  "v_fin": 106.1,
+  "gmax": 3.38,
+  "hits": 1,
+  "lip_hits": 0,
+  "beta_max": 91.1,
+  "v_clock": 26.7
+ },
+ "sane": {
+  "finished": true,
+  "crash": null,
+  "time": 47.221,
+  "splits": [
+   17.95,
+   29.67,
+   39.03
+  ],
+  "vmax": 122.5,
+  "v_fin": 119.2,
+  "gmax": 3.38,
+  "hits": 0,
+  "lip_hits": 0,
+  "beta_max": 85.4,
+  "v_clock": 27.3
+ },
+ "sane_bez_aero": {
+  "finished": true,
+  "crash": null,
+  "time": 47.475,
+  "splits": [
+   17.98,
+   29.77,
+   39.2
+  ],
+  "vmax": 121.2,
+  "v_fin": 117.7,
+  "gmax": 3.28,
+  "hits": 0,
+  "lip_hits": 0,
+  "beta_max": 84.1,
+  "v_clock": 27.3
+ },
+ "sane_bez_rizeni": {
+  "finished": false,
+  "crash": "naraz s=564 vw=3.8",
+  "time": 32.871,
+  "splits": [
+   18.76,
+   31.42
+  ],
+  "vmax": 93.4,
+  "v_fin": 87.2,
+  "gmax": 2.55,
+  "hits": 6,
+  "lip_hits": 0,
+  "beta_max": 90.7,
+  "v_clock": 27.3
+ },
+ "sane_bez_rizeni_asist": {
+  "finished": true,
+  "crash": null,
+  "time": 50.025,
+  "splits": [
+   18.48,
+   30.88,
+   41.01
+  ],
+  "vmax": 113.2,
+  "v_fin": 104.5,
+  "gmax": 3.5,
+  "hits": 3,
+  "lip_hits": 2,
+  "beta_max": 95.0,
+  "v_clock": 27.3
+ }
+}

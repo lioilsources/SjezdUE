@@ -1,0 +1,11 @@
+{
+  "source_repo": "lioilsources/Sjezd",
+  "source_rev": "c5a8c00336a379ff07f5f17deb3c5b80fa7e0809",
+  "synced_at": "2026-12-25",
+  "spec_id": "71ea6275",
+  "sha256": {
+    "Spec/SJEZD_PLAN.md": "51785575459e8fbe8feec76a0cfce04f3d3ee3b5216f2413a7daa96bb68571a3",
+    "Spec/ref/sjezd_golden.json": "57116fe84c1e5d131e7e71fc8cd7b04a66b3e046fd0a889581b43fb36d31f3aa",
+    "Spec/ref/sjezd_refsim.py": "4e37bc70b1d3fcd226ae23a56953d72845df5b54bda3f4f9fc772900c3a0907d"
+  }
+}

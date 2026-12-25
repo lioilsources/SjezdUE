@@ -1,0 +1,31 @@
+# SjezdUE
+
+Test Unreal Enginu 5.9 na hře Sjezd: stejné jádro a tratě jako web (repo `Sjezd`), jiný obraz a zvuk.
+Zadání: `plans/SJEZD_UNREAL_PLAN.md`, postup: `PROGRESS.md` (generovaný), herní specifikace: `Spec/SJEZD_PLAN.md`.
+
+## Gate (před každým commitem)
+
+```
+go run ./Tools/sjezdue test
+go test ./Tools/sjezdue
+```
+
+Bez nainstalovaného enginu `test` přeskočí `ue test` a řekne to.
+
+## Jádro (`Source/SjezdSim`)
+
+- Žádná hlavička enginu (jen `SjezdSimModule.cpp`). Žádná náhoda, čas, globální proměnné, alokace ve `step`.
+- Pořadí operací ve `step` drž podle `Spec/ref/sjezd_refsim.py` řádek po řádku; přeskládání mění zaokrouhlení.
+- Jména jako v refsim, ne styl Unrealu. `psi` osy je kladné vlevo, `psi` lyžaře vpravo; nespojuj je.
+- Do `Spec/` a `Spec.gen.h` se nepíše. Fyzika a parametry se mění jen v repu `Sjezd`; nesrovnalost = issue tam.
+- Převzetí nové specifikace: `spec sync --from <Sjezd>` → `spec gen` → `test`.
+
+## Ostatní
+
+- Žádné shell skripty: nový úkon = nový podpříkaz `sjezdue`.
+- Žádný ručně vyrobený asset: binární soubor v `Content/` má generátor a řádek v `Content/ASSETS.yaml`.
+- MCP: jedno volání naráz, nic nad 60 s, výsledek pokusu zapsat zpět do kódu.
+- Experimentální cesta: dva pokusy nebo 60 minut, pak náhradní cesta a zápis do `docs/verdikt/overeni.md`.
+- Texty rozhraní jen v `Content/Texts/{cs,en}.json`.
+- Podpisové údaje a cesta k enginu (`Tools/sjezdue/local.yaml`) nikdy do gitu.
+- LFS: globální `core.hooksPath` nepustí `git lfs install`; nový klon: `git -c core.hooksPath="$PWD/.git/hooks" lfs install --local`.
