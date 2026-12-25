@@ -1,6 +1,7 @@
 // Core tests that need no engine.
 #include "tests.h"
 #include "SjezdSim/Const.h"
+#include "SjezdSim/Run.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -16,23 +17,6 @@ void* operator new(size_t n) {
 }
 void operator delete(void* p) noexcept { std::free(p); }
 void operator delete(void* p, size_t) noexcept { std::free(p); }
-
-uint64_t fingerprint(const RunResult& r) {
-	uint64_t h = 1469598103934665603ull;
-	auto add = [&h](double x) {
-		uint64_t b;
-		std::memcpy(&b, &x, sizeof b);
-		for (int i = 0; i < 8; ++i) h = (h ^ ((b >> (8 * i)) & 0xff)) * 1099511628211ull;
-	};
-	if (r.ski) {
-		const SkiState& s = r.skiState;
-		for (double x : {s.s, s.u, s.v, s.psi, s.cx, s.post, s.t, s.vmax, s.gmax, s.time_exact, double(s.steps)}) add(x);
-	} else {
-		const SledState& s = r.sledState;
-		for (double x : {s.s, s.u, s.vs, s.vu, s.cx, s.t, s.vmax, s.gmax, s.beta_max, s.time_exact, double(s.steps)}) add(x);
-	}
-	return h;
-}
 
 static int failed = 0, passed = 0;
 static void ok(bool cond, const char* what, double got = 0.0, double want = 0.0) {

@@ -1,5 +1,6 @@
 // Track axis built from a recipe (spec ch. 4.3). Immutable after construction.
 #pragma once
+#include "SjezdSim/Api.h"
 #include "SjezdSim/Recipe.h"
 #include <cstddef>
 #include <vector>
@@ -12,7 +13,7 @@ struct FrameSample {
 
 enum class Prop { W, cf, grip, rho };
 
-class TrackFrame {
+class SJEZD_API TrackFrame {
 public:
 	struct Seg {
 		Segment d;

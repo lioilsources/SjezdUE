@@ -4,6 +4,20 @@
 	"Category": "",
 	"Description": "Sjezd in Unreal Engine: engine test on the same core and tracks",
 	"Modules": [
-		{ "Name": "SjezdSim", "Type": "Runtime", "LoadingPhase": "Default" }
+		{ "Name": "SjezdSim", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "SjezdGame", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "SjezdEditor", "Type": "Editor", "LoadingPhase": "Default" }
+	],
+	"DisableEnginePluginsByDefault": true,
+	"Plugins": [
+		{ "Name": "ModelContextProtocol", "Enabled": true, "TargetAllowList": [ "Editor" ] },
+		{ "Name": "ToolsetRegistry", "Enabled": true, "TargetAllowList": [ "Editor" ] },
+		{ "Name": "EditorToolset", "Enabled": true, "TargetAllowList": [ "Editor" ] },
+		{ "Name": "SceneCaptureToolset", "Enabled": true, "TargetAllowList": [ "Editor" ] },
+		{ "Name": "PerfToolset", "Enabled": true, "TargetAllowList": [ "Editor" ] },
+		{ "Name": "AutomationTestToolset", "Enabled": true, "TargetAllowList": [ "Editor" ] },
+		{ "Name": "ConfigSettingsToolset", "Enabled": true, "TargetAllowList": [ "Editor" ] },
+		{ "Name": "BlueprintToolsets", "Enabled": true, "TargetAllowList": [ "Editor" ] },
+		{ "Name": "Cascade", "Enabled": true }
 	]
 }

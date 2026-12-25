@@ -17,7 +17,8 @@ const usage = `usage: go run ./Tools/sjezdue <command>
   spec check --from <Sjezd>            compare the lock with HEAD of Sjezd
   spec gen                             refsim -> Spec/sjezd_spec.json -> Spec.gen.h
   sim build | run <name> | golden | hash | selftest
-  ue build | test | editor | run <map> | package --platform mac|ios|android
+  ue build | test | levels | editor | run <map> | package --platform mac|ios|android | smoke
+  mcp tools | call <tool> [json]       talk to the running editor
   metrics add <key> <value>
   progress                             plans/progress.yaml -> PROGRESS.md`
 
@@ -77,6 +78,8 @@ func run(args []string) error {
 		}
 	case "ue":
 		return ue(sub, rest)
+	case "mcp":
+		return mcp(sub, rest)
 	case "metrics":
 		if sub == "add" && len(rest) == 2 {
 			return metricsAdd(rest[0], rest[1])

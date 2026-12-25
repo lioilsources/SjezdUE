@@ -20,6 +20,12 @@ Bez nainstalovaného enginu `test` přeskočí `ue test` a řekne to.
 - Do `Spec/` a `Spec.gen.h` se nepíše. Fyzika a parametry se mění jen v repu `Sjezd`; nesrovnalost = issue tam.
 - Převzetí nové specifikace: `spec sync --from <Sjezd>` → `spec gen` → `test`.
 
+## Engine
+
+- První `ue build` po změně `.uproject` trvá minuty, jinak do 15 s. `ue test` píše log do `run/ue-test.log`.
+- Pluginy jsou vypnuté ve výchozím stavu; nový se zapíná v `SjezdUE.uproject`, jen pro editor, pokud ho hra nepotřebuje.
+- Zjištěné pasti enginu: `docs/verdikt/overeni.md`.
+
 ## Ostatní
 
 - Žádné shell skripty: nový úkon = nový podpříkaz `sjezdue`.

@@ -3,7 +3,6 @@
 milestones: [U0, U1, U2, U3, U4, U5, U6, U7]
 
 notes:
-  - "U1 a U2 (bez enginu) předběhly U0 podle výjimky v kap. 15: engine na stroji není."
   - "Směr aero polohy a stabilizace v refsim nejsou; hodnoty jsou ze Spec kap. 8.2 a 8.3 přímo v `Sled.cpp`."
   - "Odraz od sítě (`netBounce`) v refsim není, vyložený stejně jako na webu: zpět na okraj trati, 8 m/s."
   - "`spec sync` bere soubory z commitu, ne z pracovní kopie repa Sjezd."
@@ -11,17 +10,17 @@ notes:
 
 items:
   - {id: U0-1, milestone: U0, name: "doctor, repo, LFS, CLAUDE.md, kostra sjezdue", size: M, status: hotovo, done: 2026-12-25, evidence: "sjezdue doctor; docs/verdikt/env.yaml"}
-  - {id: U0-0, milestone: U0, name: "příprava stroje: engine 5.9, Xcode, místo na disku (kap. 5.1)", size: M, status: čeká na Ol1na, evidence: "sjezdue doctor hlásí FAIL"}
-  - {id: U0-2, milestone: U0, name: "projekt z textu, tři moduly, prázdná mapa z commandletu", size: M, status: wip, evidence: "hotový jen modul SjezdSim a cíle, enginem nepřeložené"}
-  - {id: U0-3, milestone: U0, name: "ue build a ue test bez okna", size: S, status: todo}
-  - {id: U0-4, milestone: U0, name: "balíček pro Mac se spustí", size: S, status: todo}
-  - {id: U0-5, milestone: U0, name: "MCP: .mcp.json, pluginy, zkouška, SjezdToolset s GetSpec", size: M, status: todo}
+  - {id: U0-0, milestone: U0, name: "příprava stroje: engine 5.9, Xcode, místo na disku (kap. 5.1)", size: M, status: hotovo, done: 2026-12-25, evidence: "engine 5.9.0 na externím disku, Xcode 27.3; sjezdue doctor"}
+  - {id: U0-2, milestone: U0, name: "projekt z textu, tři moduly, prázdná mapa z commandletu", size: M, status: hotovo, done: 2026-12-25, evidence: "sjezdue ue build; sjezdue ue levels"}
+  - {id: U0-3, milestone: U0, name: "ue build a ue test bez okna", size: S, status: hotovo, done: 2026-12-25, evidence: "sjezdue ue build; sjezdue ue test: 2 prošly"}
+  - {id: U0-4, milestone: U0, name: "balíček pro Mac se spustí", size: S, status: hotovo, done: 2026-12-25, evidence: "sjezdue ue package --platform mac; sjezdue ue smoke"}
+  - {id: U0-5, milestone: U0, name: "MCP: .mcp.json, pluginy, zkouška, SjezdToolset s GetSpec", size: M, status: hotovo, done: 2026-12-25, evidence: "sjezdue mcp call: krychle, snímek, GetSpec"}
   - {id: U1-1, milestone: U1, name: "spec sync, spec gen", size: S, status: hotovo, done: 2026-12-25, evidence: "sjezdue test (spec gen: up to date)"}
   - {id: U1-2, milestone: U1, name: "jádro sjezd: TrackFrame, brány, fyzika, skok, režimy, start bota, jezdec", size: L, status: hotovo, done: 2026-12-25, evidence: "sjezdue sim golden: 6/6 běhů sjezd*"}
   - {id: U1-3, milestone: U1, name: "simcli, determinismus, TrackFrame proti tabulce kap. 5", size: S, status: hotovo, done: 2026-12-25, evidence: "sjezdue sim selftest"}
   - {id: U2-1, milestone: U2, name: "jádro koryto: profil, fyzika, tři sady parametrů, jezdci, pády", size: L, status: hotovo, done: 2026-12-25, evidence: "sjezdue sim golden: 18/18"}
   - {id: U2-2, milestone: U2, name: "spojitost profilu, TrackFrame proti tabulce kap. 7", size: S, status: hotovo, done: 2026-12-25, evidence: "sjezdue sim selftest"}
-  - {id: U2-3, milestone: U2, name: "test Sjezd.Sim.Golden uvnitř enginu, 18/18", size: S, status: todo}
+  - {id: U2-3, milestone: U2, name: "test Sjezd.Sim.Golden uvnitř enginu, 18/18", size: S, status: hotovo, done: 2026-12-25, evidence: "sjezdue ue test: 18/18 otisků na bit shodných se simcli"}
   - {id: U3-1, milestone: U3, name: "šedý Unreal", size: L, status: todo}
   - {id: U4-1, milestone: U4, name: "Wow: Černá stěna, pak STOP", size: L, status: todo}
   - {id: U5-1, milestone: U5, name: "Wow: Kotlina", size: L, status: todo}

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -11,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -38,7 +41,7 @@ func enginePath() (string, error) {
 	return dir, nil
 }
 
-// ue wraps the engine command lines of plan ch. 5.4. NOT verified against 5.9 yet (no engine on the machine).
+// ue wraps the engine command lines of plan ch. 5.4.
 func ue(sub string, args []string) error {
 	engine, err := enginePath()
 	if err != nil {
@@ -53,25 +56,127 @@ func ue(sub string, args []string) error {
 	editor := filepath.Join(engine, "Engine/Binaries/Mac/UnrealEditor")
 	switch sub {
 	case "build":
-		return command(filepath.Join(batch, "Mac/Build.sh"), "SjezdUEEditor", "Mac", "Development", "-project="+project).Run()
+		return command(filepath.Join(batch, "Mac/Build.sh"), "SjezdUEEditor", "Mac", "Development", "-project="+project,
+			"-WaitMutex", "-UBADisableRemote").Run() // one machine: the build accelerator has no reason to listen on the network
+	case "levels":
+		return command(editor+"-Cmd", project, "-run=SjezdLevels", "-unattended", "-nopause", "-nullrhi", "-stdout").Run()
 	case "test":
-		return command(editor+"-Cmd", project, "-ExecCmds=Automation RunTests Sjezd; Quit", "-unattended", "-nopause", "-nosplash",
-			"-nullrhi", "-stdout", "-FullStdOutLogOutput", "-ReportExportPath="+filepath.Join(root, "run/ue-test")).Run()
+		return ueTest(editor+"-Cmd", project, filepath.Join(root, "run/ue-test"))
 	case "editor":
 		return command(editor, project).Run()
 	case "run":
 		if len(args) == 1 {
 			return command(editor, project, "/Game/Maps/"+args[0], "-game", "-windowed", "-ResX=1920", "-ResY=1200").Run()
 		}
+	case "smoke":
+		return ueSmoke()
 	case "package":
 		platform := map[string]string{"mac": "Mac", "ios": "IOS", "android": "Android"}[flag(args, "--platform")]
 		if platform != "" {
 			return command(filepath.Join(batch, "RunUAT.sh"), "BuildCookRun", "-project="+project, "-platform="+platform,
-				"-clientconfig=Development", "-build", "-cook", "-stage", "-pak", "-archive",
-				"-archivedirectory="+filepath.Join(root, "run/package"), "-nop4", "-utf8output").Run()
+				"-clientconfig=Development", "-build", "-cook", "-stage", "-pak",
+				// not -archive: on the Mac it copies an app without its content and libraries
+				"-stagingdirectory="+filepath.Join(root, "run/package"), "-nop4", "-utf8output",
+				"-ubtargs=-WaitMutex -UBADisableRemote").Run()
 		}
 	}
-	return errors.New("usage: ue build | test | editor | run <map> | package --platform mac|ios|android")
+	return errors.New("usage: ue build | test | levels | smoke | editor | run <map> | package --platform mac|ios|android")
+}
+
+// ueTest runs the automation tests and trusts only the report: the editor exits 0 even when it ran nothing.
+func ueTest(editor, project, report string) error {
+	if err := os.RemoveAll(report); err != nil {
+		return err
+	}
+	cmd := exec.Command(editor, project, "-ExecCmds=Automation RunTests Sjezd; Quit", "-unattended", "-nopause", "-nosplash",
+		"-nullrhi", "-stdout", "-FullStdOutLogOutput", "-ReportExportPath="+report,
+		// tests need no MCP server, and an open editor may hold its port
+		"-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False")
+	out, runErr := cmd.CombinedOutput()
+	if err := os.WriteFile("run/ue-test.log", out, 0o644); err != nil {
+		return err
+	}
+	data, err := os.ReadFile(filepath.Join(report, "index.json"))
+	if err != nil {
+		return fmt.Errorf("no test report, see run/ue-test.log: %w", errors.Join(err, runErr))
+	}
+	var r struct {
+		Succeeded             int
+		SucceededWithWarnings int
+		Failed                int
+		NotRun                int
+	}
+	if err := json.Unmarshal(bytes.TrimPrefix(data, []byte("\xef\xbb\xbf")), &r); err != nil {
+		return err
+	}
+	passed := r.Succeeded + r.SucceededWithWarnings
+	fmt.Printf("ue test: %d passed, %d failed, %d not run\n", passed, r.Failed, r.NotRun)
+	if passed == 0 || r.Failed+r.NotRun > 0 {
+		return errors.New("engine tests failed, see run/ue-test.log")
+	}
+	return compareHashes(out)
+}
+
+// ueSmoke starts the packaged Mac app, lets it run for a while and fails when it dies or logs an error.
+func ueSmoke() error {
+	out, err := os.Create("run/ue-smoke.log")
+	if err != nil {
+		return err
+	}
+	defer out.Close()
+	app := exec.Command("run/package/Mac/SjezdUE.app/Contents/MacOS/SjezdUE", "-windowed", "-ResX=1280", "-ResY=800", "-stdout", "-FullStdOutLogOutput")
+	app.Stdout, app.Stderr = out, out
+	if err := app.Start(); err != nil {
+		return err
+	}
+	exited := make(chan error, 1)
+	go func() { exited <- app.Wait() }()
+	select {
+	case err := <-exited:
+		return fmt.Errorf("the app quit on its own, see run/ue-smoke.log: %v", err)
+	case <-time.After(20 * time.Second):
+	}
+	if err := app.Process.Signal(syscall.SIGTERM); err != nil {
+		return err
+	}
+	<-exited
+	log, err := os.ReadFile("run/ue-smoke.log")
+	if err != nil {
+		return err
+	}
+	if !bytes.Contains(log, []byte("Bringing World /Game/Maps/")) {
+		return errors.New("no map was loaded, see run/ue-smoke.log")
+	}
+	if bad := bytes.Count(log, []byte(": Error: ")); bad > 0 {
+		return fmt.Errorf("%d error lines, see run/ue-smoke.log", bad)
+	}
+	fmt.Println("ue smoke: the packaged app runs and loads its map")
+	return nil
+}
+
+var hashLine = regexp.MustCompile(`SjezdHash (\S+) ([0-9a-f]{16})`)
+
+// compareHashes reports whether the engine build of the core gives the same bits as simcli. A difference is not
+// an error: the tolerances decide (plan ch. 8).
+func compareHashes(log []byte) error {
+	want, err := exec.Command("./"+simcli, "--hash").Output()
+	if err != nil {
+		return err
+	}
+	have := map[string]string{}
+	for _, m := range hashLine.FindAllSubmatch(log, -1) {
+		have[string(m[1])] = string(m[2])
+	}
+	same, all := 0, strings.Fields(string(want))
+	for i := 0; i+1 < len(all); i += 2 {
+		if have[all[i]] == all[i+1] {
+			same++
+		} else {
+			fmt.Printf("fingerprint differs: %s\n", all[i])
+		}
+	}
+	fmt.Printf("ue test: %d/%d runs bit-identical with simcli\n", same, len(all)/2)
+	return nil
 }
 
 type check struct {
@@ -113,8 +218,10 @@ func doctor() error {
 	macos := toolVersion("sw_vers", "-productVersion")
 	add("macos", macos, major(macos) == 14 || major(macos) == 15, "Epic documents Sonoma 14.5 to Sequoia 15 for 5.9; newer is untested")
 	xcode := toolVersion("xcodebuild", "-version")
-	add("xcode", xcode, strings.HasPrefix(xcode, "26.0") || strings.HasPrefix(xcode, "26.1"),
-		"Epic recommends 26.1.1 for 5.9 and says 26.4 does not work; newer is undocumented")
+	add("xcode", xcode, strings.HasPrefix(xcode, "26.0") || strings.HasPrefix(xcode, "26.1") || major(xcode) == 27,
+		"Epic recommends 26.1.1 for 5.9 and says 26.4 does not work; 27.3 is verified here")
+	metal := toolVersion("xcrun", "metal", "--version")
+	add("metal_toolchain", metal, metal != "", "run: xcodebuild -downloadComponent MetalToolchain")
 	engine, err := enginePath()
 	value := ""
 	if err == nil {

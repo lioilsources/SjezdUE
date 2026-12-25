@@ -3,3 +3,48 @@ golden_simcli:
     - value: 18/18
       at: 2026-12-25T11:41
       spec_id: 71ea6275
+ue_build_s:
+    - value: "13.5"
+      at: 2026-12-25T17:27
+      spec_id: 71ea6275
+    - value: "181.1"
+      at: 2026-12-25T17:46
+      spec_id: 71ea6275
+    - value: "190.5"
+      at: 2026-12-25T17:54
+      spec_id: 71ea6275
+    - value: "248.5"
+      at: 2026-12-25T18:05
+      spec_id: 71ea6275
+    - value: "257.1"
+      at: 2026-12-25T18:37
+      spec_id: 71ea6275
+ue_package_mac_s:
+    - value: "921.0"
+      at: 2026-12-25T19:19
+      spec_id: 71ea6275
+    - value: "814.4"
+      at: 2026-12-25T19:57
+      spec_id: 71ea6275
+    - value: "1058.4"
+      at: 2026-12-25T20:19
+      spec_id: 71ea6275
+ue_test_s:
+    - value: "566.3"
+      at: 2026-12-25T17:42
+      spec_id: 71ea6275
+    - value: "160.2"
+      at: 2026-12-25T17:50
+      spec_id: 71ea6275
+    - value: "167.2"
+      at: 2026-12-25T18:01
+      spec_id: 71ea6275
+    - value: "97.3"
+      at: 2026-12-25T18:09
+      spec_id: 71ea6275
+    - value: "55.4"
+      at: 2026-12-25T18:41
+      spec_id: 71ea6275
+    - value: "248.5"
+      at: 2026-12-25T19:30
+      spec_id: 71ea6275

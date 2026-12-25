@@ -1,5 +1,6 @@
 // Skier physics (spec ch. 6). Port of refsim simulate_ski.
 #pragma once
+#include "SjezdSim/Api.h"
 #include "SjezdSim/Piste.h"
 #include "SjezdSim/Types.h"
 #include <array>
@@ -45,9 +46,9 @@ struct SkiSim {
 };
 
 /** State after the bot start: pushes = 3.2 (spec ch. 9.2). */
-SkiState ski_start(const SkiParams& p_, double pushes = 3.2);
-double ski_hold(const SkiParams& p_, double post, double a_n, double grip);
+SJEZD_API SkiState ski_start(const SkiParams& p_, double pushes = 3.2);
+SJEZD_API double ski_hold(const SkiParams& p_, double post, double a_n, double grip);
 /** Advance by DT. The only place where SkiState changes. */
-void step(const SkiSim& sim, SkiState& st, const Input& inp);
+SJEZD_API void step(const SkiSim& sim, SkiState& st, const Input& inp);
 
 } // namespace sjezd

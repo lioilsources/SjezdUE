@@ -7,6 +7,6 @@ public class SjezdUETarget : TargetRules
 		Type = TargetType.Game;
 		DefaultBuildSettings = BuildSettingsVersion.Latest;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
-		ExtraModuleNames.Add("SjezdSim");
+		ExtraModuleNames.AddRange(new[] { "SjezdSim", "SjezdGame" });
 	}
 }
