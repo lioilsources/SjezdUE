@@ -39,5 +39,19 @@
   "ready.space": "Mezerník = start",
   "mode.assisted.hint": "Asistovaný: hra pomáhá s řízením, minutá brána +1,5 s. Dojedeš i bez řízení.",
   "mode.manual.hint": "Manuální: čistá fyzika, minutá brána = diskvalifikace.",
-  "menu.keys": "1–4 = disciplína · M = režim · R = znovu · C = klidná kamera · G = duch · T = kvalita · F1 = ladění · Esc = pauza"
+  "menu.keys": "1–4 = disciplína · M = režim · R = znovu · C = klidná kamera · G = duch · T = kvalita · F1 = ladění · Esc = pauza",
+  "touch.start": "START",
+  "touch.again": "ZNOVU",
+  "touch.menu": "Menu",
+  "touch.close": "×",
+  "touch.gyro": "Gyro",
+  "touch.tilt": "Náklon",
+  "touch.stick": "Dotyk",
+  "touch.controls.ski": "Naklánění telefonu = náklon těla · od sebe = vajíčko · k sobě = brzda · prst na displeji = předskok",
+  "touch.controls.bob": "Naklánění telefonu = řízení · od sebe = předklon (aero)",
+  "touch.controls.skeleton": "Naklánění telefonu = řízení · od sebe = hlava dolů (aero) · prst na displeji = stabilizace, brzdí",
+  "touch.controls.luge": "Naklánění telefonu = řízení · k sobě = lehnout (aero) · prst na displeji = stabilizace, brzdí",
+  "touch.hold": "Drž telefon tak, jak ti sedí. Po startu je to střed.",
+  "touch.stick.hint": "Levý palec = páčka, pravý palec = akce.",
+  "touch.nosensor": "Senzory mlčí, řídí se dotykem."
 }

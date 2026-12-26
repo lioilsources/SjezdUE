@@ -26,3 +26,5 @@ __pycache__/
 /Saved/
 *.xcodeproj/
 *.xcworkspace/
+# signing team, written by sjezdue from local.yaml
+/Config/User*.ini

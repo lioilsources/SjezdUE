@@ -51,11 +51,17 @@ private:
 	bool Pressed(std::initializer_list<FKey> Keys) const;
 	void HandleKeys();
 	FSjezdDevices ReadDevices() const;
+	/** Phone: buttons, stick and tilt. */
+	void ReadPhone(double Dt, FSjezdDevices& Out);
+	void Restart(ESjezdDiscipline Discipline, bool bAssisted);
 	void PlaySound();
 	void PlaceView(double Dt);
 
 	FSjezdSession Session;
 	FSjezdInputMixer Mixer;
+	FSjezdTilt Tilt;
+	FSjezdTouch Touch;
+	double GyroLog = 0.0;
 	FSjezdHudModel Hud;
 	FSjezdFeel Feel;
 	FSjezdCues Cues;

@@ -18,17 +18,35 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-const localConfig = "Tools/sjezdue/local.yaml" // not in git: engine: <path>
+const localConfig = "Tools/sjezdue/local.yaml" // not in git: engine: <path>, apple_team: <id>
+
+type localSettings struct {
+	Engine    string `yaml:"engine"`
+	AppleTeam string `yaml:"apple_team"`
+}
+
+func readLocal() (localSettings, error) {
+	var c localSettings
+	data, err := os.ReadFile(localConfig)
+	if errors.Is(err, os.ErrNotExist) {
+		return c, nil
+	}
+	if err == nil {
+		err = yaml.Unmarshal(data, &c)
+	}
+	if err != nil {
+		return c, fmt.Errorf("%s: %w", localConfig, err)
+	}
+	return c, nil
+}
 
 // enginePath: SJEZDUE_ENGINE, then local.yaml, then the default launcher location.
 func enginePath() (string, error) {
 	dir := os.Getenv("SJEZDUE_ENGINE")
-	if data, err := os.ReadFile(localConfig); dir == "" && err == nil {
-		var c struct {
-			Engine string `yaml:"engine"`
-		}
-		if err := yaml.Unmarshal(data, &c); err != nil {
-			return "", fmt.Errorf("%s: %w", localConfig, err)
+	if dir == "" {
+		c, err := readLocal()
+		if err != nil {
+			return "", err
 		}
 		dir = c.Engine
 	}
@@ -69,6 +87,10 @@ func ue(sub string, args []string) error {
 		if len(args) == 1 {
 			return command(editor, project, "/Game/Maps/"+args[0], "-game", "-windowed", "-ResX=1920", "-ResY=1200").Run()
 		}
+	case "install":
+		if len(args) == 1 {
+			return command("xcrun", "devicectl", "device", "install", "app", "--device", args[0], "run/package/IOS/SjezdUE.app").Run()
+		}
 	case "smoke":
 		return ueSmoke()
 	case "shots", "bench", "video":
@@ -79,6 +101,13 @@ func ue(sub string, args []string) error {
 		return ueCapture(sub, tier, flag(args, "--only"), editor, project, root)
 	case "package":
 		platform := map[string]string{"mac": "Mac", "ios": "IOS", "android": "Android"}[flag(args, "--platform")]
+		if platform == "IOS" {
+			forget, err := signingTeam()
+			if err != nil {
+				return err
+			}
+			defer forget()
+		}
 		if platform != "" {
 			return command(filepath.Join(batch, "RunUAT.sh"), "BuildCookRun", "-project="+project, "-platform="+platform,
 				"-clientconfig=Development", "-build", "-cook", "-stage", "-pak",
@@ -87,7 +116,21 @@ func ue(sub string, args []string) error {
 				"-ubtargs=-WaitMutex -UBADisableRemote").Run()
 		}
 	}
-	return errors.New("usage: ue build | test | bake | levels | smoke | shots | bench | video [--tier Plynula|Wow] [--only cernastena|kotlina] | editor | run <map> | package --platform mac|ios|android")
+	return errors.New("usage: ue build | test | bake | levels | smoke | shots | bench | video [--tier Plynula|Wow] [--only cernastena|kotlina] | editor | run <map> | package --platform mac|ios|android | install <iPhone>")
+}
+
+// signingTeam lends the team id to the build through an ini file outside git; the Mac app is signed to run locally.
+func signingTeam() (func(), error) {
+	c, err := readLocal()
+	if err != nil {
+		return nil, err
+	}
+	if c.AppleTeam == "" {
+		return nil, errors.New("apple_team is missing in " + localConfig)
+	}
+	const file = "Config/UserEngine.ini"
+	text := "[/Script/MacTargetPlatform.XcodeProjectSettings]\nCodeSigningTeam=" + c.AppleTeam + "\n"
+	return func() { os.Remove(file) }, os.WriteFile(file, []byte(text), 0o600)
 }
 
 // noMCP: unattended runs need no MCP server, and another editor may hold its port.
