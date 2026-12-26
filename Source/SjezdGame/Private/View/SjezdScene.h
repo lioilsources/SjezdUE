@@ -19,6 +19,10 @@ public:
 
 	ASjezdScene();
 
+	/** The ice trough, otherwise the piste. */
+	UPROPERTY()
+	bool bTrough = false;
+
 	/** One mesh at the origin, or instances when there are places given. Cull in metres, 0 = never. */
 	UMeshComponent* Add(UStaticMesh* Mesh, const TArray<FTransform>& Places, double Cull, bool bShadow, float Glow);
 	/** Tools: paints the snow in one flat colour. */

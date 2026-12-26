@@ -177,6 +177,11 @@ FSjezdLive FSjezdRun::Live() const
 	L.Hits = Sled.hits;
 	L.bPushing = Sled.pushing;
 	L.bStab = Sled.stab;
+	if (Sled.hits > 0 && !Rolling)
+	{
+		L.HitAge = Sled.t - Sled.hit_t;
+		L.HitV = Sled.hit_v;
+	}
 	L.bHit = Sled.hits > 0 && Sled.t - Sled.hit_t < 0.4;
 	return L;
 }

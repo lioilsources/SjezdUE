@@ -23,6 +23,7 @@ public:
 private:
 	void PlaceBody(ESjezdDiscipline Discipline, double Post, const FSjezdView& View, double Aspect);
 	void EmitSpray(const FSjezdPose& Pose, const FSjezdLive& Live, double Dt);
+	void EmitChips(ESjezdDiscipline Discipline, const FSjezdPose& Pose, const FSjezdLive& Live, double Dt);
 	void MoveDust(const FSjezdPose& Pose, const FSjezdView& View, double Dt);
 
 	struct FGrain
@@ -41,5 +42,6 @@ private:
 	TArray<float> Alphas;
 	int32 Next = 0;
 	double Owed = 0.0;
+	int32 Hits = 0;
 	FRandomStream Random{4};
 };

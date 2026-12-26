@@ -151,7 +151,7 @@ TArray<FSjezdMesh> SjezdGen::BuildPisteSnow(const sjezd::Piste& Piste)
 	}
 	Snow.ComputeNormals();
 	Snow.Emit(ESjezdPart::Snow, PieceLength, Out);
-	PisteGround(Piste).Build(PisteGroundCell, 300.0, Out);
+	PisteGround(Piste).Build(PisteGroundCell, PisteGroundMargin, Out);
 	return Out;
 }
 
@@ -196,7 +196,40 @@ TArray<FSjezdMesh> SjezdGen::BuildPiste(const sjezd::Piste& Piste)
 	return Out;
 }
 
-TArray<FSjezdMesh> SjezdGen::BuildTrough(const sjezd::Trough& Trough)
+TArray<FVector2D> SjezdGen::RoofAt(const TrackFrame& Frame, double S)
+{
+	using namespace SjezdGenDetail;
+	TArray<FVector2D> Out;
+	if (Frame.bank(S) <= 0.3) return Out;
+	const FSection Sec = SectionAt(Frame, S);
+	const FVector2D P0(Sec.Lip.Lat, Sec.Lip.H), P1(Sec.Lip.Lat * 0.35, Sec.Lip.H + 1.0), P2(-Sec.Out, 2.4);
+	for (int32 K = 0; K <= 10; ++K)
+	{
+		const double T = K / 10.0, U = 1.0 - T;
+		Out.Add(P0 * (U * U) + P1 * (2.0 * U * T) + P2 * (T * T));
+	}
+	Out.Add(FVector2D(-Sec.Out, WallH));
+	return Out;
+}
+
+TPair<FVector2D, FVector2D> SjezdGen::WallTops(const TrackFrame& Frame, double S)
+{
+	const SjezdGenDetail::FSection Sec = SjezdGenDetail::SectionAt(Frame, S);
+	return {FVector2D(Sec.Points[0].Lat, Sec.Points[0].H), FVector2D(Sec.Points.Last().Lat, Sec.Points.Last().H)};
+}
+
+SjezdGen::FGround SjezdGen::TroughGround(const sjezd::Trough& Trough)
+{
+	FGround Ground{{}, 3.0, 0.8, 10.0};
+	for (double S = 0.0; S < Trough.frame.length(); S += 4.0)
+	{
+		const FVector C = BasisAt(Trough.frame, S).C / CM;
+		Ground.Points.Add({FVector2D(C), C.Z, 2.0 * TroughGroundCell});
+	}
+	return Ground;
+}
+
+TArray<FSjezdMesh> SjezdGen::BuildTroughBody(const sjezd::Trough& Trough)
 {
 	using namespace SjezdGenDetail;
 	const TrackFrame& Frame = Trough.frame;
@@ -211,12 +244,23 @@ TArray<FSjezdMesh> SjezdGen::BuildTrough(const sjezd::Trough& Trough)
 		const FSection Sec = SectionAt(Frame, S);
 		const FBasis B = BasisAt(Frame, S);
 		const int32 N = Sec.Points.Num();
+		// length along the section, zero in the middle of the floor
+		TArray<double, TInlineAllocator<IcePoints + 2>> Along{0.0};
+		double Middle = 0.0;
+		for (int32 I = 1; I < N; ++I)
+		{
+			const FVector2D A(Sec.Points[I - 1].Lat, Sec.Points[I - 1].H), C(Sec.Points[I].Lat, Sec.Points[I].H);
+			Along.Add(Along.Last() + FVector2D::Distance(A, C));
+			if (A.X < 0.0 && C.X >= 0.0) Middle = FMath::Lerp(Along[I - 1], Along[I], -A.X / (C.X - A.X));
+		}
+		for (double& L : Along) L -= Middle;
 		auto Add = [&](FSjezdGrid& G, int32 I, float Shade)
 		{
 			const FSection::FPoint& P = Sec.Points[I];
 			FSjezdVertex& V = G.Vertices.AddDefaulted_GetRef();
 			V.Pos = B.At(P.Lat, P.H);
-			V.UV = FVector2f(P.Lat, S);
+			V.UV = FVector2f(Along[I], S);
+			V.UV1 = FVector2f(P.H, 0.0f);
 			V.Color = FVector4f(1.0f, Shade, 0.0f, 0.0f);
 		};
 		Add(Left, 0, 0.65f);
@@ -243,13 +287,7 @@ TArray<FSjezdMesh> SjezdGen::BuildTrough(const sjezd::Trough& Trough)
 		for (FIntVector3& T : Out[I].Triangles) Swap(T.Y, T.Z);
 	}
 
-	FGround Ground{{}, 3.0, 0.8, 10.0};
-	constexpr double Cell = 12.0;
-	for (double S = 0.0; S < Frame.length(); S += 4.0)
-	{
-		const FVector C = BasisAt(Frame, S).C / CM;
-		Ground.Points.Add({FVector2D(C), C.Z, 2.0 * Cell});
-	}
+	const FGround Ground = TroughGround(Trough);
 
 	// supports down to the ground, moved aside where the Kruh bridges a lower part of the track
 	FSjezdMesh Supports;
@@ -275,25 +313,23 @@ TArray<FSjezdMesh> SjezdGen::BuildTrough(const sjezd::Trough& Trough)
 	}
 	Out.Add(MoveTemp(Supports));
 
-	// roof ribs over the turns: from the lip over the track down to the inner wall
+	Ground.Build(TroughGroundCell, TroughGroundMargin, Out);
+	return Out;
+}
+
+TArray<FSjezdMesh> SjezdGen::BuildTrough(const sjezd::Trough& Trough)
+{
+	using namespace SjezdGenDetail;
+	const TrackFrame& Frame = Trough.frame;
+	TArray<FSjezdMesh> Out = BuildTroughBody(Trough);
+
 	FSjezdMesh Ribs;
 	Ribs.Part = ESjezdPart::Ribs;
 	for (double S = 0.0; S < Frame.length(); S += RibStep)
 	{
-		if (Frame.bank(S) <= 0.3) continue;
-		const FSection Sec = SectionAt(Frame, S);
 		const FBasis B = BasisAt(Frame, S);
-		const FVector2D P0(Sec.Lip.Lat, Sec.Lip.H), P1(Sec.Lip.Lat * 0.35, Sec.Lip.H + 1.0), P2(-Sec.Out, 2.4);
-		FVector Prev = B.At(P0.X, P0.Y);
-		for (int32 K = 1; K <= 10; ++K)
-		{
-			const double T = K / 10.0, U = 1.0 - T;
-			const FVector2D P = P0 * (U * U) + P1 * (2.0 * U * T) + P2 * (T * T);
-			const FVector Next = B.At(P.X, P.Y);
-			Ribs.AddBar(Prev, Next, RibHalf * CM);
-			Prev = Next;
-		}
-		Ribs.AddBar(Prev, B.At(-Sec.Out, WallH), RibHalf * CM);
+		const TArray<FVector2D> Roof = RoofAt(Frame, S);
+		for (int32 K = 1; K < Roof.Num(); ++K) Ribs.AddBar(B.At(Roof[K - 1].X, Roof[K - 1].Y), B.At(Roof[K].X, Roof[K].Y), RibHalf * CM);
 	}
 	Out.Add(MoveTemp(Ribs));
 
@@ -302,7 +338,5 @@ TArray<FSjezdMesh> SjezdGen::BuildTrough(const sjezd::Trough& Trough)
 	const FBasis Fin = BasisAt(Frame, Trough.s_fin);
 	AddFinish(Fin.C, Fin.F, Fin.R, Fin.N, 2.4, 2.9, 0.5, 0.15, Finish);
 	Out.Add(MoveTemp(Finish));
-
-	Ground.Build(Cell, 180.0, Out);
 	return Out;
 }

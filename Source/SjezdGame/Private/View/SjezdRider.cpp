@@ -32,6 +32,7 @@ namespace SjezdRiderDetail
 	constexpr int32 SprayGrains = 1400, AirGrains = 220;
 	constexpr double AirBox = 7.0; // half size of the box with floating crystals [m]
 	constexpr double PerSkidV = 120.0, PerBrakeV = 90.0, MaxRate = 2200.0;
+	constexpr double ChipsPerHitV = 90.0, ChipsStab = 160.0, MaxChips = 300.0;
 }
 
 ASjezdRider::ASjezdRider()
@@ -81,6 +82,7 @@ void ASjezdRider::Update(ESjezdDiscipline Discipline, const FSjezdPose& Pose, co
 	}
 	PlaceBody(Discipline, Pose.Post, View, Aspect);
 	if (Discipline == ESjezdDiscipline::Sjezd && !Pose.bAir) EmitSpray(Pose, Live, Dt);
+	if (Discipline != ESjezdDiscipline::Sjezd) EmitChips(Discipline, Pose, Live, Dt);
 	MoveDust(Pose, View, Dt);
 }
 
@@ -88,6 +90,7 @@ void ASjezdRider::Clear()
 {
 	for (int32 I = 0; I < FMath::Min(Grains.Num(), SjezdRiderDetail::SprayGrains); ++I) Grains[I].Life = 0.0f;
 	Owed = 0.0;
+	Hits = 0;
 }
 
 void ASjezdRider::PlaceBody(ESjezdDiscipline Discipline, double Post, const FSjezdView& View, double Aspect)
@@ -126,6 +129,30 @@ void ASjezdRider::EmitSpray(const FSjezdPose& Pose, const FSjezdLive& Live, doub
 		G.Life = Random.FRandRange(0.35f, 0.8f);
 		G.Age = 0.0f;
 		G.Alpha = Random.FRandRange(0.35f, 0.85f);
+	}
+}
+
+void ASjezdRider::EmitChips(ESjezdDiscipline Discipline, const FSjezdPose& Pose, const FSjezdLive& Live, double Dt)
+{
+	using namespace SjezdRiderDetail;
+	const bool bHit = Live.Hits > Hits;
+	Hits = Live.Hits;
+	if (bHit) Owed += FMath::Min(MaxChips, ChipsPerHitV * FMath::Abs(Live.HitV));
+	if (Live.bStab) Owed += ChipsStab * Dt;
+	const FSjezdContact At = SjezdCamera::ContactOf(Discipline, Pose);
+	const FVector Right = FVector::CrossProduct(At.Up, At.Forward).GetSafeNormal();
+	for (; Owed >= 1.0; Owed -= 1.0)
+	{
+		// off the wall it touched, from both runners while stabilising
+		const double Side = bHit ? FMath::Sign(Live.HitV) : Random.FRand() < 0.5f ? -1.0 : 1.0;
+		FGrain& G = Grains[Next];
+		Next = (Next + 1) % SprayGrains;
+		G.Pos = At.Pos + At.Forward * Random.FRandRange(30.0, 220.0) + Right * (Side * Random.FRandRange(22.0, 36.0)) + At.Up * Random.FRandRange(2.0, bHit ? 40.0 : 6.0);
+		G.Vel = At.Forward * (Pose.V * CM * Random.FRandRange(0.72, 1.0)) - Right * (Side * Random.FRandRange(-40.0, 260.0)) + At.Up * Random.FRandRange(60.0, 380.0);
+		G.Size = Random.FRandRange(0.8f, 4.0f);
+		G.Life = Random.FRandRange(0.3f, 0.7f);
+		G.Age = 0.0f;
+		G.Alpha = Random.FRandRange(0.6f, 1.0f);
 	}
 }
 

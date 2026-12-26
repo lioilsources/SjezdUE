@@ -11,11 +11,13 @@
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionVertexColor.h"
 #include "Materials/MaterialExpressionVertexNormalWS.h"
+#include "Materials/MaterialExpressionWorldPosition.h"
 #include "Materials/MaterialExpressionComponentMask.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "Play/SjezdRun.h"
+#include "SjezdSim/Spec.gen.h"
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
 #include "View/SjezdScene.h"
@@ -237,6 +239,49 @@ return c;
 		return M;
 	}
 
+	UMaterial* Ice()
+	{
+		UMaterial* M = NewMaterial(TEXT("M_Led"));
+		M->TwoSided = true;
+		auto* Custom = File(M, TEXT("Led"), CMOT_Float3, {
+			{TEXT("UV"), Coordinates(M, 0)},
+			{TEXT("UV1"), Coordinates(M, 1)},
+			{TEXT("Mask"), Node<UMaterialExpressionVertexColor>(M)},
+			{TEXT("Lines"), Vector(M, TEXT("Lines"), FLinearColor(sjezd::ICE_CLOCK, FSjezdTracks::Get().Trough.s_fin, 0.0f))},
+		}, {
+			{TEXT("Normal"), CMOT_Float3, MP_Normal},
+			{TEXT("Roughness"), CMOT_Float1, MP_Roughness},
+		});
+		verify(Lib::ConnectMaterialProperty(Custom, TEXT(""), MP_BaseColor));
+		Constant(M, 0.6f, MP_Specular);
+		return M;
+	}
+
+	UMaterial* Concrete()
+	{
+		UMaterial* M = NewMaterial(TEXT("M_Beton"));
+		M->TwoSided = true;
+		auto* Custom = File(M, TEXT("Beton"), CMOT_Float3, {
+			{TEXT("Pos"), Node<UMaterialExpressionWorldPosition>(M)},
+			{TEXT("Up"), Component(M, Node<UMaterialExpressionVertexNormalWS>(M))},
+		});
+		verify(Lib::ConnectMaterialProperty(Custom, TEXT(""), MP_BaseColor));
+		Constant(M, 0.9f, MP_Roughness);
+		Constant(M, 0.2f, MP_Specular);
+		return M;
+	}
+
+	UMaterial* Panel()
+	{
+		UMaterial* M = NewMaterial(TEXT("M_Panel"));
+		M->BlendMode = BLEND_Translucent;
+		M->SetShadingModel(MSM_Unlit);
+		M->TwoSided = true;
+		auto* Custom = File(M, TEXT("Panel"), CMOT_Float1, {{TEXT("UV"), Coordinates(M, 0)}}, {{TEXT("Color"), CMOT_Float3, MP_EmissiveColor}});
+		verify(Lib::ConnectMaterialProperty(Custom, TEXT(""), MP_Opacity));
+		return M;
+	}
+
 	UMaterial* Net()
 	{
 		UMaterial* M = NewMaterial(TEXT("M_Sit"));
@@ -274,7 +319,7 @@ bool SjezdMaterials::BuildAll()
 {
 	using namespace SjezdMaterialsDetail;
 	bool bOk = true;
-	for (UMaterial* M : {Track(), Ghost(), Snow(), Mountains(), Props(), Net(), Spray()})
+	for (UMaterial* M : {Track(), Ghost(), Snow(), Mountains(), Props(), Net(), Spray(), Ice(), Concrete(), Panel()})
 	{
 		const bool bSaved = Save(M);
 		UE_LOG(LogTemp, Display, TEXT("%s %s"), bSaved ? TEXT("saved") : TEXT("FAILED"), *M->GetPackage()->GetName());

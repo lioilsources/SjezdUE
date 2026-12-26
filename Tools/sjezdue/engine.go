@@ -147,7 +147,7 @@ func ueCapture(kind, tier, only, editor, project, root string) error {
 		return err
 	}
 	name := map[string]string{"shots": "Shots", "bench": "Bench", "video": "Video"}[kind]
-	args := append([]string{project, "/Game/Maps/CernaStena", "-game", "-windowed", "-unattended", "-nosplash", "-stdout", "-FullStdOutLogOutput",
+	args := append([]string{project, "/Game/Maps/Hory", "-game", "-windowed", "-unattended", "-nosplash", "-stdout", "-FullStdOutLogOutput",
 		"-SjezdTier=" + tier, noMCP, "-Sjezd" + name + "=" + target}, size...)
 	if only != "" {
 		args = append(args, "-SjezdOnly="+only)
