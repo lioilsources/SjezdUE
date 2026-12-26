@@ -10,6 +10,8 @@ struct FSjezdDevices
 	bool bLeft = false, bRight = false, bUp = false, bDown = false, bAction = false;
 	FVector2D Stick = FVector2D::ZeroVector; // +X right, +Y forward
 	bool bPadAction = false;
+	/** Phone: the centre of mass from the tilt or the touch stick, already shaped. */
+	TOptional<FVector2D> Body;
 };
 
 /** Keys a player would hold to get the wanted input, given the current cx (tools and tests). */

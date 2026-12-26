@@ -47,6 +47,11 @@ FSjezdInput FSjezdInputMixer::Sample(double Dt)
 	auto Axis = [](double X) { return FMath::Abs(X) < DeadZone ? 0.0 : FMath::Sign(X) * (FMath::Abs(X) - DeadZone) / (1.0 - DeadZone); };
 	Last.Cx = sjezd::q8(bPad ? Axis(Now.Stick.X) : KeyCx);
 	Last.Cy = sjezd::q8(bPad ? Axis(Now.Stick.Y) : (Latched.bUp ? 1.0 : 0.0) - (Latched.bDown ? 1.0 : 0.0));
+	if (Now.Body)
+	{
+		Last.Cx = sjezd::q8(Now.Body->X);
+		Last.Cy = sjezd::q8(Now.Body->Y);
+	}
 	Last.bAction = Latched.bAction || Latched.bPadAction;
 	Latched = Now;
 	return Last;

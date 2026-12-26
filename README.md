@@ -24,5 +24,5 @@ go run ./Tools/sjezdue test            # všechny testy
 go run ./Tools/sjezdue doctor          # co na stroji chybí pro engine
 ```
 
-Cesta k enginu: proměnná `SJEZDUE_ENGINE` nebo `engine: <cesta>` v `Tools/sjezdue/local.yaml`.
+Cesta k enginu: proměnná `SJEZDUE_ENGINE` nebo `engine: <cesta>` v `Tools/sjezdue/local.yaml`. Balíček pro iPhone chce v témže souboru ještě `apple_team: <Team ID>`.
 Postup prací: [PROGRESS.md](PROGRESS.md).

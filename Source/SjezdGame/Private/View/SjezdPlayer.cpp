@@ -5,6 +5,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "Misc/CommandLine.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Misc/Parse.h"
 #include "SjezdSim/Const.h"
 #include "View/SjezdRider.h"
@@ -43,7 +44,19 @@ ASjezdPawn::ASjezdPawn()
 void ASjezdPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
-	FString Tier = TEXT("Plynula");
+	// -SjezdPhone tries the phone controls on the Mac, the mouse is the finger
+	Hud.bPhone = PLATFORM_IOS || PLATFORM_ANDROID || FParse::Param(FCommandLine::Get(), TEXT("SjezdPhone"));
+	Hud.Tilt = &Tilt;
+	Hud.Touch = &Touch;
+	if (Hud.bPhone)
+	{
+		FString Gyro;
+		FConfigCacheIni::LoadGlobalIniFile(Gyro, TEXT("SjezdGyro"));
+		GConfig->GetVector(ANSI_TO_TCHAR(FPlatformProperties::IniPlatformName()), TEXT("Signs"), Tilt.Signs, Gyro);
+		Session.Reset(Session.Discipline, true);
+		bShowMouseCursor = !(PLATFORM_IOS || PLATFORM_ANDROID);
+	}
+	FString Tier = PLATFORM_IOS || PLATFORM_ANDROID ? TEXT("Mobil") : TEXT("Plynula");
 	FParse::Value(FCommandLine::Get(), TEXT("SjezdTier="), Tier);
 	SjezdTiers::Set(Tier);
 
@@ -83,18 +96,65 @@ bool ASjezdPlayerController::Pressed(std::initializer_list<FKey> Keys) const
 	return false;
 }
 
+void ASjezdPlayerController::Restart(ESjezdDiscipline Discipline, bool bAssisted)
+{
+	Session.Reset(Discipline, bAssisted);
+	Mixer.Reset();
+	Touch.Release();
+	Feel.Reset();
+	Cues = {};
+	Rider->Clear();
+	Hud.bPaused = false;
+	Track->Show(Discipline);
+}
+
+void ASjezdPlayerController::ReadPhone(double Dt, FSjezdDevices& Out)
+{
+	FVector Angles, Rate, Acceleration;
+	GetInputMotionState(Angles, Rate, Hud.RawGravity, Acceleration);
+	Tilt.Read(Hud.RawGravity, Dt);
+
+	int32 Width = 1, Height = 1;
+	GetViewportSize(Width, Height);
+	Touch.Aspect = static_cast<double>(Width) / FMath::Max(1, Height);
+	FSjezdFinger Fingers[FSjezdTouch::Fingers];
+	for (int32 I = 0; I < FSjezdTouch::Fingers; ++I)
+	{
+		double X = 0.0, Y = 0.0;
+		GetInputTouchState(static_cast<ETouchIndex::Type>(I), X, Y, Fingers[I].bDown);
+		Fingers[I].At = FVector2D(X / FMath::Max(1, Width), Y / FMath::Max(1, Height));
+	}
+	const bool bTilt = Hud.bTilt && Tilt.Live();
+	const ESjezdButton Hit = Touch.Read(Fingers, FSjezdTouch::Buttons(Session.Phase, Session.PhaseT, Hud.bGyroTest), !bTilt);
+	switch (Hit)
+	{
+	case ESjezdButton::None: break;
+	case ESjezdButton::Mode: Restart(Session.Discipline, !Session.bAssisted); break;
+	case ESjezdButton::Control: Hud.bTilt = !Hud.bTilt; break;
+	case ESjezdButton::Gyro: Hud.bGyroTest = !Hud.bGyroTest; break;
+	case ESjezdButton::Menu: Restart(Session.Discipline, Session.bAssisted); break;
+	case ESjezdButton::Again: Restart(Session.Discipline, Session.bAssisted);
+		[[fallthrough]]; // and straight on
+	case ESjezdButton::Start:
+		Tilt.Calibrate();
+		Session.Go();
+		break;
+	default: Restart(static_cast<ESjezdDiscipline>(static_cast<int32>(Hit) - static_cast<int32>(ESjezdButton::Sjezd)), Session.bAssisted);
+	}
+	Out.Body = bTilt ? Tilt.Com() : Touch.Com;
+	Out.bPadAction |= Touch.bAction && Session.Phase == ESjezdPhase::Run;
+	// readings for Config/DefaultSjezdGyro.ini, visible in the console of the device
+	GyroLog += Dt;
+	if (Hud.bGyroTest && GyroLog > 1.0)
+	{
+		GyroLog = 0.0;
+		UE_LOG(LogTemp, Display, TEXT("gyro raw %s screen %s roll %.1f pitch %.1f"), *Hud.RawGravity.ToCompactString(), *Tilt.Screen.ToCompactString(),
+			FMath::RadiansToDegrees(Tilt.Roll), FMath::RadiansToDegrees(Tilt.Pitch));
+	}
+}
+
 void ASjezdPlayerController::HandleKeys()
 {
-	auto Restart = [this](ESjezdDiscipline Discipline, bool bAssisted)
-	{
-		Session.Reset(Discipline, bAssisted);
-		Mixer.Reset();
-		Feel.Reset();
-		Cues = {};
-		Rider->Clear();
-		Hud.bPaused = false;
-		Track->Show(Discipline);
-	};
 	static const FKey Numbers[SJEZD_DISCIPLINES] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four};
 	for (int32 D = 0; D < SJEZD_DISCIPLINES; ++D)
 	{
@@ -167,7 +227,9 @@ void ASjezdPlayerController::PlayerTick(float DeltaTime)
 	if (Capture) Capture->Tick(DeltaTime, Session, Mixer.Last.Cx, *this, Track->Scene());
 	HandleKeys();
 	if (Session.Discipline != Before) Track->Show(Session.Discipline);
-	Mixer.Read(ReadDevices());
+	FSjezdDevices Devices = ReadDevices();
+	if (Hud.bPhone && !Capture) ReadPhone(DeltaTime, Devices);
+	Mixer.Read(Devices);
 	Hud.FrameMs = FMath::Lerp(Hud.FrameMs, DeltaTime * 1000.0, 0.1);
 	Hud.Steps = Hud.bPaused || (Capture && Capture->Frozen()) ? 0 : Session.Tick(DeltaTime, [this] { return Mixer.Sample(sjezd::DT); });
 	PlaySound();

@@ -39,5 +39,19 @@
   "ready.space": "Space = start",
   "mode.assisted.hint": "Assisted: the game helps you steer, a missed gate costs 1.5 s. You finish even without steering.",
   "mode.manual.hint": "Manual: pure physics, a missed gate disqualifies.",
-  "menu.keys": "1–4 = discipline · M = mode · R = restart · C = calm camera · G = ghost · T = quality · F1 = debug · Esc = pause"
+  "menu.keys": "1–4 = discipline · M = mode · R = restart · C = calm camera · G = ghost · T = quality · F1 = debug · Esc = pause",
+  "touch.start": "START",
+  "touch.again": "AGAIN",
+  "touch.menu": "Menu",
+  "touch.close": "×",
+  "touch.gyro": "Gyro",
+  "touch.tilt": "Tilt",
+  "touch.stick": "Touch",
+  "touch.controls.ski": "Tilt the phone = lean · away = tuck · towards you = brake · finger on the screen = pre-jump",
+  "touch.controls.bob": "Tilt the phone = steer · away = lean forward (aero)",
+  "touch.controls.skeleton": "Tilt the phone = steer · away = head down (aero) · finger on the screen = stabilise, brakes",
+  "touch.controls.luge": "Tilt the phone = steer · towards you = lie down (aero) · finger on the screen = stabilise, brakes",
+  "touch.hold": "Hold the phone the way it suits you. That becomes the centre at the start.",
+  "touch.stick.hint": "Left thumb = stick, right thumb = action.",
+  "touch.nosensor": "The sensors are silent, touch steers."
 }

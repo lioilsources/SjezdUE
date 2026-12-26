@@ -1,11 +1,14 @@
 #include "View/SSjezdHud.h"
 
+#include "Fonts/FontMeasure.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Rendering/DrawElements.h"
 #include "SjezdSim/Const.h"
 #include "Styling/CoreStyle.h"
 #include "View/SjezdTexts.h"
 #include "View/SjezdTiers.h"
 #include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SSafeZone.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
 
@@ -14,6 +17,9 @@ namespace SjezdHudDetail
 	const TCHAR* const DisciplineKeys[SJEZD_DISCIPLINES] = {TEXT("disc.sjezd"), TEXT("disc.bob"), TEXT("disc.skeleton"), TEXT("disc.sane")};
 	const TCHAR* const ControlKeys[SJEZD_DISCIPLINES] = {
 		TEXT("ready.controls.ski"), TEXT("ready.controls.bob"), TEXT("ready.controls.skeleton"), TEXT("ready.controls.luge")};
+
+	const TCHAR* const TouchKeys[SJEZD_DISCIPLINES] = {
+		TEXT("touch.controls.ski"), TEXT("touch.controls.bob"), TEXT("touch.controls.skeleton"), TEXT("touch.controls.luge")};
 
 	FString Tr(const TCHAR* Key) { return SjezdTexts::Get(Key).ToString(); }
 
@@ -53,8 +59,10 @@ void SSjezdHud::Construct(const FArguments&, const FSjezdHudModel* InModel)
 			.ShadowColorAndOpacity(FLinearColor(0, 0, 0, 0.75))
 			.Text_Lambda(MoveTemp(Get));
 	};
-	auto Time = [this] { return FText::FromString(Clock(Model->Session->Run().Live().Time)); };
-	auto Speed = [this] { return FText::FromString(FString::Printf(TEXT("%.0f %s"), Model->Session->Pose().V * 3.6, *Tr(TEXT("hud.speed")))); };
+	// on the phone the menu buttons take the place of the numbers
+	auto Menu = [this] { return Model->bPhone && (Model->Session->Phase == ESjezdPhase::Ready || Model->bGyroTest); };
+	auto Time = [this, Menu] { return Menu() ? FText::GetEmpty() : FText::FromString(Clock(Model->Session->Run().Live().Time)); };
+	auto Speed = [this, Menu] { return Menu() ? FText::GetEmpty() : FText::FromString(FString::Printf(TEXT("%.0f %s"), Model->Session->Pose().V * 3.6, *Tr(TEXT("hud.speed")))); };
 	auto Count = [this]
 	{
 		const int32 N = Model->Session->Count();
@@ -63,7 +71,8 @@ void SSjezdHud::Construct(const FArguments&, const FSjezdHudModel* InModel)
 	SetVisibility(TAttribute<EVisibility>::CreateLambda([this] { return Model->bHidden ? EVisibility::Hidden : EVisibility::HitTestInvisible; }));
 	ChildSlot
 	[
-		SNew(SOverlay)
+		// clear of the notch and the round corners
+		SNew(SSafeZone).IsTitleSafe(true)[SNew(SOverlay)
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0, 24)[Text(34, Time)]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0, 80)
 		[
@@ -75,7 +84,7 @@ void SSjezdHud::Construct(const FArguments&, const FSjezdHudModel* InModel)
 			.Text(this, &SSjezdHud::Split)
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(32, 28)[Text(44, Speed)]
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(28, 24)[Text(17, [this] { return Info(); })]
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(28, 24)[Text(17, [this, Menu] { return Menu() ? FText::GetEmpty() : Info(); })]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[Text(110, Count)]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
 		[
@@ -83,10 +92,10 @@ void SSjezdHud::Construct(const FArguments&, const FSjezdHudModel* InModel)
 			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
 			.BorderBackgroundColor(FLinearColor(0.01f, 0.02f, 0.04f, 0.78f))
 			.Padding(FMargin(36, 24))
-			.Visibility_Lambda([this] { return Card().IsEmpty() ? EVisibility::Hidden : EVisibility::HitTestInvisible; })
-			[Text(20, [this] { return Card(); }, "Regular")]
+			.Visibility_Lambda([this] { return !Model->bGyroTest && Card().IsEmpty() ? EVisibility::Hidden : EVisibility::HitTestInvisible; })
+			[Text(20, [this] { return Model->bGyroTest ? Gyro() : Card(); }, "Regular")]
 		]
-		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(28, 24)[Text(13, [this] { return Debug(); }, "Mono")]
+		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(28, 24)[Text(13, [this] { return Debug(); }, "Mono")]]
 	];
 }
 
@@ -141,6 +150,15 @@ FText SSjezdHud::Card() const
 	const FSjezdSession& Ses = *Model->Session;
 	if (Model->bPaused) return SjezdTexts::Get(TEXT("pause"));
 	TArray<FString> L;
+	if (Ses.Phase == ESjezdPhase::Ready && Model->bPhone)
+	{
+		const bool bTilt = Model->bTilt && Model->Tilt->Live();
+		L = {Tr(DisciplineKeys[static_cast<int32>(Ses.Discipline)]), Tr(TouchKeys[static_cast<int32>(Ses.Discipline)]),
+			Tr(Ses.bAssisted ? TEXT("mode.assisted.hint") : TEXT("mode.manual.hint")), Tr(bTilt ? TEXT("touch.hold") : TEXT("touch.stick.hint"))};
+		if (!bTilt) L.RemoveAt(1);
+		if (Model->bTilt && !bTilt) L.Add(Tr(TEXT("touch.nosensor")));
+		return FText::FromString(FString::Join(L, TEXT("\n")));
+	}
 	if (Ses.Phase == ESjezdPhase::Ready)
 	{
 		L = {Tr(DisciplineKeys[static_cast<int32>(Ses.Discipline)]), Tr(ControlKeys[static_cast<int32>(Ses.Discipline)]),
@@ -172,7 +190,7 @@ FText SSjezdHud::Card() const
 	L.Add(FString::Printf(TEXT("%s: %.1f km/h"), *Tr(TEXT("result.vmax")), Live.Vmax * 3.6));
 	L.Add(FString::Printf(TEXT("%s: %.1f"), *Tr(TEXT("result.gmax")), Live.Gmax));
 	if (!Live.Jumps.IsEmpty()) L.Add(Tr(TEXT("result.jumps")) + TEXT(": ") + Join(Live.Jumps, [](double V) { return FString::Printf(TEXT("%.1f m"), V); }));
-	L.Append({TEXT(""), Tr(TEXT("result.again"))});
+	if (!Model->bPhone) L.Append({TEXT(""), Tr(TEXT("result.again"))});
 	return FText::FromString(FString::Join(L, TEXT("\n")));
 }
 
@@ -188,6 +206,56 @@ FText SSjezdHud::Debug() const
 		Model->FrameMs > 0.0 ? 1000.0 / Model->FrameMs : 0.0, Model->FrameMs, Model->Steps, sjezd::SPEC_ID, *SjezdTiers::Current(),
 		Phases[static_cast<int32>(Ses.Phase)], Live.bSkid ? TEXT(" SKID") : TEXT(""), P.S, P.Lat, P.Y, P.Psi, P.Beta, P.V, Live.G,
 		Model->Input->Last.Cx, Model->Input->Last.Cy));
+}
+
+FText SSjezdHud::Gyro() const
+{
+	const FVector &R = Model->RawGravity, &G = Model->Tilt->Screen;
+	const FVector2D Com = Model->Tilt->Com();
+	return FText::FromString(FString::Printf(TEXT("raw  %+.2f  %+.2f  %+.2f\ng  %+.2f  %+.2f  %+.2f\nroll %+.1f°  pitch %+.1f°\ncx %+.2f  cy %+.2f"),
+		R.X, R.Y, R.Z, G.X, G.Y, G.Z, FMath::RadiansToDegrees(Model->Tilt->Roll), FMath::RadiansToDegrees(Model->Tilt->Pitch), Com.X, Com.Y));
+}
+
+FString SSjezdHud::Label(ESjezdButton Id) const
+{
+	const FSjezdSession& Ses = *Model->Session;
+	switch (Id)
+	{
+	case ESjezdButton::Mode: return Tr(Ses.bAssisted ? TEXT("mode.assisted") : TEXT("mode.manual"));
+	case ESjezdButton::Control: return Tr(Model->bTilt ? TEXT("touch.tilt") : TEXT("touch.stick"));
+	case ESjezdButton::Start: return Tr(TEXT("touch.start"));
+	case ESjezdButton::Again: return Tr(TEXT("touch.again"));
+	case ESjezdButton::Menu: return Tr(Ses.Phase == ESjezdPhase::Run || Ses.Phase == ESjezdPhase::Countdown || Ses.Phase == ESjezdPhase::Crash && Ses.PhaseT <= FSjezdSession::CrashFade ? TEXT("touch.close") : TEXT("touch.menu"));
+	case ESjezdButton::Gyro: return Tr(Model->bGyroTest ? TEXT("touch.close") : TEXT("touch.gyro"));
+	case ESjezdButton::None: return {};
+	default: return Tr(DisciplineKeys[static_cast<int32>(Id) - static_cast<int32>(ESjezdButton::Sjezd)]);
+	}
+}
+
+void SSjezdHud::PaintButtons(const FGeometry& Geometry, FSlateWindowElementList& Out, int32 Layer) const
+{
+	const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
+	const FSjezdSession& Ses = *Model->Session;
+	const FVector2D Size = Geometry.GetLocalSize();
+	for (const FSjezdButton& B : FSjezdTouch::Buttons(Ses.Phase, Ses.PhaseT, Model->bGyroTest))
+	{
+		const FVector2D At = B.Box.Min * Size, Extent = B.Box.GetSize() * Size;
+		const bool bMain = B.Id == ESjezdButton::Start || B.Id == ESjezdButton::Again || static_cast<int32>(B.Id) - static_cast<int32>(ESjezdButton::Sjezd) == static_cast<int32>(Ses.Discipline);
+		FSlateDrawElement::MakeBox(Out, Layer, Geometry.ToPaintGeometry(FVector2f(Extent), FSlateLayoutTransform(FVector2f(At))), White, ESlateDrawEffect::None,
+			bMain ? FLinearColor(0.85f, 0.10f, 0.01f, 0.92f) : FLinearColor(0.01f, 0.02f, 0.04f, 0.72f));
+		const FString Text = Label(B.Id);
+		const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Bold", B.Id == ESjezdButton::Start || B.Id == ESjezdButton::Again ? 28 : 20);
+		const FVector2D Wide = FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Text, Font);
+		FSlateDrawElement::MakeText(Out, Layer + 1, Geometry.ToPaintGeometry(FVector2f(Wide), FSlateLayoutTransform(FVector2f(At + (Extent - Wide) / 2.0))), Text, Font, ESlateDrawEffect::None, FLinearColor::White);
+	}
+	if (Model->Touch->Origin)
+	{
+		const FVector2D O = *Model->Touch->Origin * Size, K = O + Model->Touch->Com * FVector2D(1, -1) * 0.18 * Size.Y;
+		for (const auto& [P, R, A] : {TTuple<FVector2D, double, float>(O, 60.0, 0.18f), {K, 26.0, 0.55f}})
+		{
+			FSlateDrawElement::MakeBox(Out, Layer, Geometry.ToPaintGeometry(FVector2f(2 * R, 2 * R), FSlateLayoutTransform(FVector2f(P - FVector2D(R, R)))), White, ESlateDrawEffect::None, FLinearColor(1, 1, 1, A));
+		}
+	}
 }
 
 int32 SSjezdHud::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& Culling, FSlateWindowElementList& Out,
@@ -208,10 +276,13 @@ int32 SSjezdHud::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, cons
 	Box({0, Size.Y - 6}, {Size.X * Done, 6}, FLinearColor(1.0f, 0.35f, 0.02f, 1.0f));
 	// centre of mass
 	constexpr double Half = 44.0;
-	const FVector2D Centre(Half + 28, Size.Y - Half - 34);
+	const FVector2D Centre(Half + (Model->bPhone ? 0.06 * Size.X : 28.0), Size.Y - Half - 34);
 	Box(Centre - FVector2D(Half, Half), FVector2D(Half, Half) * 2, FLinearColor(0, 0, 0, 0.3));
 	Box(Centre - FVector2D(Half, 0.5), {2 * Half, 1}, FLinearColor(1, 1, 1, 0.35));
 	Box(Centre - FVector2D(0.5, Half), {1, 2 * Half}, FLinearColor(1, 1, 1, 0.35));
 	Box(Centre + FVector2D(Model->Input->Last.Cx, -Model->Input->Last.Cy) * (Half - 7) - FVector2D(7, 7), {14, 14}, FLinearColor(1.0f, 0.35f, 0.02f, 1.0f));
-	return SCompoundWidget::OnPaint(Args, Geometry, Culling, Out, Layer + 1, Style, bParentEnabled);
+	const int32 Top = SCompoundWidget::OnPaint(Args, Geometry, Culling, Out, Layer + 1, Style, bParentEnabled);
+	if (!Model->bPhone) return Top;
+	PaintButtons(Geometry, Out, Top + 1);
+	return Top + 2;
 }

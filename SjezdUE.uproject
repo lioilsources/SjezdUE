@@ -18,6 +18,7 @@
 		{ "Name": "AutomationTestToolset", "Enabled": true, "TargetAllowList": [ "Editor" ] },
 		{ "Name": "ConfigSettingsToolset", "Enabled": true, "TargetAllowList": [ "Editor" ] },
 		{ "Name": "BlueprintToolsets", "Enabled": true, "TargetAllowList": [ "Editor" ] },
+		{ "Name": "AndroidPermission", "Enabled": true, "PlatformAllowList": [ "Android" ] },
 		{ "Name": "Cascade", "Enabled": true }
 	]
 }

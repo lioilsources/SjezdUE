@@ -3,6 +3,8 @@
 
 #include "Play/SjezdInputMixer.h"
 #include "Play/SjezdSession.h"
+#include "Play/SjezdTilt.h"
+#include "Play/SjezdTouch.h"
 #include "Widgets/SCompoundWidget.h"
 
 /** What the HUD reads; filled by the player controller. */
@@ -13,6 +15,11 @@ struct FSjezdHudModel
 	bool bPaused = false, bCalm = false, bGhost = true, bDebug = false;
 	/** Nothing at all, for comparison shots. */
 	bool bHidden = false;
+	/** Phone: buttons on the screen; tilt or touch steers. */
+	bool bPhone = false, bTilt = true, bGyroTest = false;
+	const FSjezdTilt* Tilt = nullptr;
+	const FSjezdTouch* Touch = nullptr;
+	FVector RawGravity = FVector::ZeroVector;
 	double FrameMs = 0.0;
 	int32 Steps = 0;
 };
@@ -34,6 +41,9 @@ private:
 	FText Info() const;
 	FText Card() const;
 	FText Debug() const;
+	FText Gyro() const;
+	FString Label(ESjezdButton Id) const;
+	void PaintButtons(const FGeometry& Geometry, FSlateWindowElementList& Out, int32 Layer) const;
 
 	const FSjezdHudModel* Model = nullptr;
 };
