@@ -13,7 +13,7 @@ Velikost S = 1, M = 2, L = 4 body. **hotovo** jen s důkazem, který jde spustit
 | U2 | 6 / 6 | 0 | 0 | 0 |
 | U3 | 4 / 4 | 0 | 0 | 0 |
 | U4 | 4 / 4 | 0 | 0 | 0 |
-| U5 | 0 / 4 | 0 | 0 | 4 |
+| U5 | 4 / 4 | 0 | 0 | 0 |
 | U6 | 0 / 4 | 0 | 0 | 4 |
 | U7 | 0 / 2 | 0 | 0 | 2 |
 
@@ -27,7 +27,7 @@ Velikost S = 1, M = 2, L = 4 body. **hotovo** jen s důkazem, který jde spustit
 ## Tempo
 
 - 2026-12-25: 26 bodů
-- 2026-12-26: 4 bodů
+- 2026-12-26: 8 bodů
 
 ## Položky
 
@@ -47,6 +47,6 @@ Velikost S = 1, M = 2, L = 4 body. **hotovo** jen s důkazem, který jde spustit
 | U2-3 | test Sjezd.Sim.Golden uvnitř enginu, 18/18 | S | hotovo | 2026-12-25 | sjezdue ue test: 18/18 otisků na bit shodných se simcli |
 | U3-1 | šedý Unreal | L | hotovo | 2026-12-25 | sjezdue ue test: 7 prošlo; sjezdue ue bench: 8/8 jízd klávesami, 100–104 fps; docs/shots/ue/Plynula |
 | U4-1 | Wow: Černá stěna, pak STOP | L | hotovo | 2026-12-26 | sjezdue ue shots (oba stupně, cíle jasu splněné); ue bench: Plynula 76 fps, Wow 30 fps; docs/shots/porovnani.html |
-| U5-1 | Wow: Kotlina | L | todo |  |  |
+| U5-1 | Wow: Kotlina | L | hotovo | 2026-12-26 | sjezdue ue bench --only kotlina: 6/6 jízd, Plynula 80 fps, Wow 32–35 fps; docs/shots/porovnani.html; Sjezd.Gen.NothingInTheTrough |
 | U6-1 | telefon, pak STOP | L | todo |  |  |
 | U7-1 | verdikt | M | todo |  |  |

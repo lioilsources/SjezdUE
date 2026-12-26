@@ -19,8 +19,8 @@ C = lerp(C, float3(0.30, 0.47, 0.62), Track * 0.45);
 // bands across, for the sense of speed
 C *= 1.0 - 0.13 * step(0.5, frac(UV.y / 10.0)) * SjezdFade(10.0, Ps);
 // hoarfrost gathers high on the wall
-float Frost = saturate((UV1.x - 0.35) * 0.9) * smoothstep(0.35, 0.75, Mid.x * 0.6 + Big.x * 0.4);
-C = lerp(C, float3(0.84, 0.88, 0.93), Frost * 0.75);
+float Frost = saturate((UV1.x - 0.35) * 0.9) * smoothstep(0.15, 0.95, Mid.x * 0.4 + Big.x * 0.6);
+C = lerp(C, float3(0.84, 0.88, 0.93), Frost * 0.6);
 // blue dye along both edges of the floor, red clock and finish lines
 float Edge = 1.0 - smoothstep(0.02, 0.03 + Px, abs(abs(UV.x) - 0.66));
 C = lerp(C, float3(0.05, 0.20, 0.62), Edge * 0.55);

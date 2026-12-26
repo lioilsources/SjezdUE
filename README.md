@@ -2,7 +2,7 @@
 
 Sjezdová hra [Sjezd](https://github.com/lioilsources/Sjezd) v Unreal Engine 5.9. Test enginu: stejná fyzika a tratě, jiný obraz a zvuk.
 
-Sjezdovka Černá stěna má plný obraz a zvuk (sníh, les, hory, sítě, sprška, vítr). Bob, skeleton a saně jdou odjet v šedé verzi.
+Obě tratě mají plný obraz a zvuk: sjezdovka Černá stěna i ledové koryto Kotlina pro bob, skeleton a saně.
 Porovnání s webem: `docs/shots/porovnani.html`.
 
 ```

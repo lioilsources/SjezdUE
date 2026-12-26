@@ -213,10 +213,12 @@ void FSjezdCapture::TickVideo(FSjezdSession& Session)
 	}
 	if (Index < 0 || Wait <= 0.0)
 	{
-		// any -SjezdOnly keeps just the last clip of the piste: forest, jump, finish and braking
-		static const bool bShort = [] { FString O; return FParse::Value(FCommandLine::Get(), TEXT("SjezdOnly="), O); }();
-		if (bShort) Index = Index < 0 ? 0 : UE_ARRAY_COUNT(Clips) - 1;
-		if (++Index == UE_ARRAY_COUNT(Clips))
+		// -SjezdOnly=kotlina keeps the trough, cernastena the last clip of the piste: forest, jump, finish, braking
+		static const FString Only = [] { FString O; FParse::Value(FCommandLine::Get(), TEXT("SjezdOnly="), O); return O; }();
+		auto Skip = [](const FClip& C) { return !Only.IsEmpty() && (C.Discipline == ESjezdDiscipline::Sjezd ? Only != TEXT("cernastena") || C.S < 800 : Only != TEXT("kotlina")); };
+		do ++Index;
+		while (Index < UE_ARRAY_COUNT(Clips) && Skip(Clips[Index]));
+		if (Index == UE_ARRAY_COUNT(Clips))
 		{
 			SaveSound();
 			FPlatformMisc::RequestExit(false);
