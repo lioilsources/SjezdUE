@@ -1,4 +1,12 @@
 # Every binary file in Content/: where it comes from and its licence (plan UR5, UR16).
 - {path: Maps/Seda.umap, generator: "sjezdue ue levels", licence: own}
-- {path: Materials/M_Seda.uasset, generator: "sjezdue ue levels", licence: own}
-- {path: Materials/M_SedaDuch.uasset, generator: "sjezdue ue levels", licence: own}
+- {path: Materials/M_Seda.uasset, generator: "sjezdue ue bake", licence: own}
+- {path: Materials/M_SedaDuch.uasset, generator: "sjezdue ue bake", licence: own}
+- {path: Maps/CernaStena.umap, generator: "sjezdue ue levels", licence: own}
+- {path: Materials/M_Snih.uasset, generator: "sjezdue ue bake", licence: own}
+- {path: Materials/M_Hory.uasset, generator: "sjezdue ue bake", licence: own}
+- {path: Materials/M_Kulisy.uasset, generator: "sjezdue ue bake", licence: own}
+- {path: Materials/M_Sit.uasset, generator: "sjezdue ue bake", licence: own}
+- {path: Materials/M_Sprska.uasset, generator: "sjezdue ue bake", licence: own}
+- {path: "Generated/CernaStena/*.uasset", generator: "sjezdue ue bake", licence: own}
+- {path: "Generated/Telo/*.uasset", generator: "sjezdue ue bake", licence: own}

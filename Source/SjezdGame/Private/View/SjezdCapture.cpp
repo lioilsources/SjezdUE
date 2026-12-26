@@ -7,8 +7,13 @@
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
+#include "Misc/Paths.h"
 #include "Play/SjezdInputMixer.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
 #include "UnrealClient.h"
+#include "View/SjezdScene.h"
+#include "View/SjezdTiers.h"
 
 namespace SjezdCaptureDetail
 {
@@ -24,6 +29,9 @@ namespace SjezdCaptureDetail
 		TArray<FPlace> P;
 		for (int32 S : {5, 100, 176, 300, 430, 590, 980, 1250}) P.Add({ESjezdDiscipline::Sjezd, TEXT("cernastena"), S});
 		for (int32 S : {20, 95, 165, 290, 420, 670, 810, 960}) P.Add({ESjezdDiscipline::Bob, TEXT("kotlina"), S});
+		// -SjezdOnly=<track> for quick looks
+		FString Only;
+		if (FParse::Value(FCommandLine::Get(), TEXT("SjezdOnly="), Only) && !Only.IsEmpty()) P.RemoveAll([&Only](const FPlace& A) { return Only != A.Track; });
 		return P;
 	}
 
@@ -32,7 +40,7 @@ namespace SjezdCaptureDetail
 		ESjezdDiscipline Discipline;
 		double S, Seconds;
 	};
-	const FClip Clips[] = {{ESjezdDiscipline::Sjezd, 120, 9}, {ESjezdDiscipline::Bob, 250, 8}, {ESjezdDiscipline::Skeleton, 560, 6}, {ESjezdDiscipline::Sane, 700, 6}};
+	const FClip Clips[] = {{ESjezdDiscipline::Sjezd, 20, 24}, {ESjezdDiscipline::Sjezd, 860, 16}, {ESjezdDiscipline::Bob, 250, 8}, {ESjezdDiscipline::Skeleton, 560, 6}, {ESjezdDiscipline::Sane, 700, 6}};
 	constexpr double VideoFps = 30.0;
 
 	const TCHAR* const Names[SJEZD_DISCIPLINES] = {TEXT("sjezd"), TEXT("bob"), TEXT("skeleton"), TEXT("sane")};
@@ -54,27 +62,46 @@ TUniquePtr<FSjezdCapture> FSjezdCapture::FromCommandLine()
 	return C;
 }
 
-void FSjezdCapture::Tick(double Dt, FSjezdSession& Session, double LastCx, APlayerController& Player)
+void FSjezdCapture::Tick(double Dt, FSjezdSession& Session, double LastCx, APlayerController& Player, ASjezdScene* Scene)
 {
 	switch (Mode)
 	{
-	case EMode::Shots: TickShots(Dt, Session); break;
+	case EMode::Shots: TickShots(Dt, Session, Scene); break;
 	case EMode::Bench: TickBench(Dt, Session, LastCx, Player); break;
 	case EMode::Video: TickVideo(Session); break;
 	}
 }
 
-void FSjezdCapture::TickShots(double Dt, FSjezdSession& Session)
+void FSjezdCapture::TickShots(double Dt, FSjezdSession& Session, ASjezdScene* Scene)
 {
 	const TArray<FPlace> All = Places();
 	Wait -= Dt;
-	if (++Frame < 60 || Wait > 0.0) return;
+	if (++Frame < 40 || Wait > 0.0) return;
+	const bool bMeasure = Index >= 0 && Scene && All[Index].Discipline == ESjezdDiscipline::Sjezd;
+	auto SetPass = [&](int32 P)
+	{
+		Pass = P;
+		if (Scene) Scene->ShowSnowMask(P == 1);
+		IConsoleManager::Get().FindConsoleVariable(TEXT("ShowFlag.DynamicShadows"))->Set(P == 2 ? 0 : 2, ECVF_SetByConsole);
+		IConsoleManager::Get().FindConsoleVariable(TEXT("ShowFlag.Bloom"))->Set(P == 1 ? 0 : 2, ECVF_SetByConsole);
+		Frame = 0;
+		Wait = 0.6;
+	};
 	if (Index >= 0 && Frame < 100000)
 	{
-		FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("%s/%s_%d.png"), *Target, All[Index].Track, All[Index].S), false, false);
+		static const TCHAR* const Suffix[] = {TEXT(""), TEXT(".mask"), TEXT(".noshadow")};
+		// the measuring passes go next to the target, not into the repo
+		const FString Dir = Pass == 0 ? Target : FPaths::ProjectDir() / TEXT("run/shots-measure") / SjezdTiers::Current();
+		FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("%s/%s_%d%s.png"), *Dir, All[Index].Track, All[Index].S, Suffix[Pass]), false, false);
 		Frame = 100000; // the request is served at the end of this frame, move on in the next one
 		return;
 	}
+	if (bMeasure && Pass < 2)
+	{
+		SetPass(Pass + 1);
+		return;
+	}
+	SetPass(0);
 	if (++Index == All.Num())
 	{
 		FPlatformMisc::RequestExit(false);
@@ -82,8 +109,24 @@ void FSjezdCapture::TickShots(double Dt, FSjezdSession& Session)
 	}
 	Session.Reset(All[Index].Discipline, false);
 	Session.Seek(All[Index].S);
-	Frame = 0;
-	Wait = Index == 0 ? 8.0 : 1.0; // shaders and temporal upscaling settle
+	Wait = Index == 0 ? 12.0 : 1.5; // shaders and temporal upscaling settle
+}
+
+void FSjezdCapture::Sound(const FSjezdSoundState& State, const TArray<FSjezdTone>& Tones)
+{
+	if (Mode != EMode::Video || Index < 0) return;
+	Dsp.Set(State);
+	for (const FSjezdTone& T : Tones) Dsp.Play(T);
+	constexpr int32 PerFrame = static_cast<int32>(48000.0 / VideoFps);
+	float Block[2 * PerFrame];
+	Dsp.Render(Block, PerFrame);
+	for (float X : Block) Samples.Add(static_cast<int16>(FMath::Clamp(X, -1.0f, 1.0f) * 32767.0f));
+}
+
+/** Raw 16-bit stereo at 48 kHz, sjezdue joins it with the frames. */
+void FSjezdCapture::SaveSound() const
+{
+	FFileHelper::SaveArrayToFile(TArrayView<const uint8>(reinterpret_cast<const uint8*>(Samples.GetData()), Samples.Num() * sizeof(int16)), *(Target / TEXT("sound.pcm")));
 }
 
 void FSjezdCapture::TickBench(double Dt, FSjezdSession& Session, double LastCx, APlayerController& Player)
@@ -118,7 +161,11 @@ void FSjezdCapture::TickBench(double Dt, FSjezdSession& Session, double LastCx, 
 		}
 		Release();
 		Times.Reset();
-		if (++Index == 2 * SJEZD_DISCIPLINES)
+		// -SjezdOnly=cernastena or kotlina rides one track
+		static const FString Only = [] { FString O; FParse::Value(FCommandLine::Get(), TEXT("SjezdOnly="), O); return O; }();
+		do ++Index;
+		while (Index < 2 * SJEZD_DISCIPLINES && !Only.IsEmpty() && (Index % SJEZD_DISCIPLINES == 0) != (Only == TEXT("cernastena")));
+		if (Index == 2 * SJEZD_DISCIPLINES)
 		{
 			FFileHelper::SaveStringToFile(TEXT("[\n") + FString::Join(Lines, TEXT(",\n")) + TEXT("\n]\n"), *Target);
 			FPlatformMisc::RequestExit(false);
@@ -166,8 +213,12 @@ void FSjezdCapture::TickVideo(FSjezdSession& Session)
 	}
 	if (Index < 0 || Wait <= 0.0)
 	{
+		// any -SjezdOnly keeps just the last clip of the piste: forest, jump, finish and braking
+		static const bool bShort = [] { FString O; return FParse::Value(FCommandLine::Get(), TEXT("SjezdOnly="), O); }();
+		if (bShort) Index = Index < 0 ? 0 : UE_ARRAY_COUNT(Clips) - 1;
 		if (++Index == UE_ARRAY_COUNT(Clips))
 		{
+			SaveSound();
 			FPlatformMisc::RequestExit(false);
 			return;
 		}

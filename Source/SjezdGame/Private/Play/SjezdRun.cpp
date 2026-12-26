@@ -49,6 +49,7 @@ void FSjezdRun::Advance(const sjezd::Input& In)
 	if (IsSki())
 	{
 		sjezd::step(SkiSim, Ski, In);
+		SkiBrake = In.brake;
 		bDnf = !bAssisted && Ski.missed > 0;
 		return;
 	}
@@ -161,6 +162,11 @@ FSjezdLive FSjezdRun::Live() const
 		L.GatesPassed = Ski.gi - Ski.missed;
 		L.bSkid = Ski.skid > 0.0;
 		L.bAir = Ski.air;
+		// behind the finish the rider brakes to a stop
+		L.Grip = Tracks.Piste.frame.prop(sjezd::Prop::grip, Pose().S);
+		L.Skid = Rolling ? 0.0 : Ski.skid;
+		L.Brake = Rolling ? 0.6 : SkiBrake;
+		L.ALat = Rolling ? 0.0 : Ski.a_lat;
 		return L;
 	}
 	L.Time = Sled.finished ? Sled.time_exact : Sled.clock_on ? Sled.t - Sled.t_clock : 0.0;

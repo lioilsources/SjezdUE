@@ -5,13 +5,20 @@
 #include "Materials/MaterialExpressionConstant.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionMultiply.h"
+#include "Materials/MaterialExpressionPerInstanceCustomData.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionVertexColor.h"
+#include "Materials/MaterialExpressionVertexNormalWS.h"
+#include "Materials/MaterialExpressionComponentMask.h"
+#include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
+#include "Misc/Paths.h"
+#include "Play/SjezdRun.h"
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
+#include "View/SjezdScene.h"
 
 namespace SjezdMaterialsDetail
 {
@@ -54,6 +61,86 @@ namespace SjezdMaterialsDetail
 		return E;
 	}
 
+	/** Value set on the component instead of in the material. */
+	UMaterialExpression* PrimitiveData(UMaterial* M, const TCHAR* Name, int32 Slot)
+	{
+		auto* E = CastChecked<UMaterialExpressionScalarParameter>(Scalar(M, Name, 0.0f));
+		E->bUseCustomPrimitiveData = true;
+		E->PrimitiveDataIndex = Slot;
+		return E;
+	}
+
+	UMaterialExpression* Coordinates(UMaterial* M, int32 Channel)
+	{
+		auto* E = Node<UMaterialExpressionTextureCoordinate>(M);
+		E->CoordinateIndex = Channel;
+		return E;
+	}
+
+	/** Z of a vector. */
+	UMaterialExpression* Component(UMaterial* M, UMaterialExpression* From)
+	{
+		auto* E = Node<UMaterialExpressionComponentMask>(M);
+		E->R = E->G = E->A = false;
+		E->B = true;
+		verify(Lib::ConnectMaterialExpressions(From, TEXT(""), E, TEXT("")));
+		return E;
+	}
+
+	void Constant(UMaterial* M, float Value, EMaterialProperty Property)
+	{
+		auto* C = Node<UMaterialExpressionConstant>(M);
+		C->R = Value;
+		verify(Lib::ConnectMaterialProperty(C, TEXT(""), Property));
+	}
+
+	struct FPin
+	{
+		const TCHAR* Name;
+		UMaterialExpression* From;
+		const TCHAR* Output = TEXT("");
+	};
+	struct FOut
+	{
+		const TCHAR* Name;
+		ECustomMaterialOutputType Type;
+		EMaterialProperty Property;
+	};
+
+	UMaterialExpressionCustom* Code(UMaterial* M, const FString& Text, ECustomMaterialOutputType Type, TConstArrayView<FPin> Pins, TConstArrayView<FOut> Outs = {})
+	{
+		auto* Custom = Node<UMaterialExpressionCustom>(M);
+		Custom->Code = Text;
+		Custom->OutputType = Type;
+		Custom->Inputs.Reset();
+		for (const FPin& P : Pins) Custom->Inputs.Add({P.Name});
+		for (const FOut& O : Outs) Custom->AdditionalOutputs.Add({O.Name, O.Type});
+		Custom->RebuildOutputs();
+		for (const FPin& P : Pins) verify(Lib::ConnectMaterialExpressions(P.From, P.Output, Custom, P.Name));
+		for (const FOut& O : Outs) verify(Lib::ConnectMaterialProperty(Custom, O.Name, O.Property));
+		return Custom;
+	}
+
+	/** Body from Shaders/<Name>.hlsl with the noise functions in front. */
+	UMaterialExpressionCustom* File(UMaterial* M, const TCHAR* Name, ECustomMaterialOutputType Type, TConstArrayView<FPin> Pins, TConstArrayView<FOut> Outs = {})
+	{
+		FString Noise, Body;
+		verify(FFileHelper::LoadFileToString(Noise, *(FPaths::ProjectDir() / TEXT("Shaders/Noise.hlsl"))));
+		verify(FFileHelper::LoadFileToString(Body, *(FPaths::ProjectDir() / TEXT("Shaders") / FString(Name) + TEXT(".hlsl"))));
+		UMaterialExpressionCustom* Custom = Code(M, Body, Type, Pins, Outs);
+		Custom->Preamble = Noise;
+		return Custom;
+	}
+
+	/** Colour times the glow, so that gates and nets stay readable against the low sun. */
+	void ConnectGlow(UMaterial* M, UMaterialExpression* Color, UMaterialExpression* Glow)
+	{
+		auto* Product = Node<UMaterialExpressionMultiply>(M);
+		verify(Lib::ConnectMaterialExpressions(Color, TEXT(""), Product, TEXT("A")));
+		verify(Lib::ConnectMaterialExpressions(Glow, TEXT(""), Product, TEXT("B")));
+		verify(Lib::ConnectMaterialProperty(Product, TEXT(""), MP_EmissiveColor));
+	}
+
 	/** Grey look of the web M0 and M1: bands along the track, from UV0 = (u, s) in metres and the vertex colours. */
 	const TCHAR* const TrackCode = TEXT(R"(
 if (Band <= 0) return Tint;
@@ -70,34 +157,19 @@ return c;
 	{
 		UMaterial* M = NewMaterial(TEXT("M_Seda"));
 		M->TwoSided = true;
-		auto* Custom = Node<UMaterialExpressionCustom>(M);
-		Custom->Code = TrackCode;
-		Custom->OutputType = CMOT_Float3;
-		Custom->Inputs.Reset();
 		auto* VertexColor = Node<UMaterialExpressionVertexColor>(M);
-		struct FPin { const TCHAR* Name; UMaterialExpression* From; const TCHAR* Output; };
-		const FPin Pins[] = {
-			{TEXT("UV"), Node<UMaterialExpressionTextureCoordinate>(M), TEXT("")},
-			{TEXT("Mask"), VertexColor, TEXT("")},
+		auto* Custom = Code(M, TrackCode, CMOT_Float3, {
+			{TEXT("UV"), Coordinates(M, 0)},
+			{TEXT("Mask"), VertexColor},
 			{TEXT("Lip"), VertexColor, TEXT("A")},
-			{TEXT("Tint"), Vector(M, TEXT("Tint"), FLinearColor::White), TEXT("")},
-			{TEXT("Band"), Scalar(M, TEXT("Band"), 0.0f), TEXT("")},
-			{TEXT("Lines"), Vector(M, TEXT("Lines"), FLinearColor(-9, -9, 0)), TEXT("")},
-		};
-		for (const FPin& P : Pins) Custom->Inputs.Add({P.Name});
-		for (const FPin& P : Pins) verify(Lib::ConnectMaterialExpressions(P.From, P.Output, Custom, P.Name));
+			{TEXT("Tint"), Vector(M, TEXT("Tint"), FLinearColor::White)},
+			{TEXT("Band"), Scalar(M, TEXT("Band"), 0.0f)},
+			{TEXT("Lines"), Vector(M, TEXT("Lines"), FLinearColor(-9, -9, 0))},
+		});
 		verify(Lib::ConnectMaterialProperty(Custom, TEXT(""), MP_BaseColor));
-		// gates and nets must stay readable against the low sun
-		auto* Glow = Node<UMaterialExpressionMultiply>(M);
-		verify(Lib::ConnectMaterialExpressions(Custom, TEXT(""), Glow, TEXT("A")));
-		verify(Lib::ConnectMaterialExpressions(Scalar(M, TEXT("Glow"), 0.0f), TEXT(""), Glow, TEXT("B")));
-		verify(Lib::ConnectMaterialProperty(Glow, TEXT(""), MP_EmissiveColor));
-		for (const auto& [Value, Property] : {TPair<float, EMaterialProperty>(0.9f, MP_Roughness), {0.1f, MP_Specular}})
-		{
-			auto* C = Node<UMaterialExpressionConstant>(M);
-			C->R = Value;
-			verify(Lib::ConnectMaterialProperty(C, TEXT(""), Property));
-		}
+		ConnectGlow(M, Custom, Scalar(M, TEXT("Glow"), 0.0f));
+		Constant(M, 0.9f, MP_Roughness);
+		Constant(M, 0.1f, MP_Specular);
 		return M;
 	}
 
@@ -110,14 +182,101 @@ return c;
 		verify(Lib::ConnectMaterialProperty(Scalar(M, TEXT("Opacity"), 0.35f), TEXT(""), MP_Opacity));
 		return M;
 	}
+
+	UMaterial* Snow()
+	{
+		UMaterial* M = NewMaterial(TEXT("M_Snih"));
+		auto* Color = Node<UMaterialExpressionVertexColor>(M);
+		auto* Custom = File(M, TEXT("Snih"), CMOT_Float3, {
+			{TEXT("UV"), Coordinates(M, 0)},
+			{TEXT("UV1"), Coordinates(M, 1)},
+			{TEXT("Mask"), Color},
+			{TEXT("MaskA"), Color, TEXT("A")},
+			{TEXT("Finish"), Scalar(M, TEXT("Finish"), FSjezdTracks::Get().Piste.s_fin)},
+			{TEXT("ShowMask"), PrimitiveData(M, TEXT("ShowMask"), ASjezdScene::MaskSlot)},
+		}, {
+			{TEXT("Normal"), CMOT_Float3, MP_Normal},
+			{TEXT("Roughness"), CMOT_Float1, MP_Roughness},
+			{TEXT("Specular"), CMOT_Float1, MP_Specular},
+			{TEXT("Emissive"), CMOT_Float3, MP_EmissiveColor},
+		});
+		verify(Lib::ConnectMaterialProperty(Custom, TEXT(""), MP_BaseColor));
+		return M;
+	}
+
+	UMaterial* Mountains()
+	{
+		UMaterial* M = NewMaterial(TEXT("M_Hory"));
+		auto* Custom = File(M, TEXT("Hory"), CMOT_Float3, {
+			{TEXT("UV"), Coordinates(M, 0)},
+			{TEXT("Up"), Component(M, Node<UMaterialExpressionVertexNormalWS>(M))},
+			{TEXT("UV1"), Coordinates(M, 1)},
+			{TEXT("TreeLine"), Scalar(M, TEXT("TreeLine"), -110.0f)},
+		}, {{TEXT("Normal"), CMOT_Float3, MP_Normal}});
+		verify(Lib::ConnectMaterialProperty(Custom, TEXT(""), MP_BaseColor));
+		Constant(M, 0.85f, MP_Roughness);
+		Constant(M, 0.2f, MP_Specular);
+		return M;
+	}
+
+	UMaterial* Props()
+	{
+		UMaterial* M = NewMaterial(TEXT("M_Kulisy"));
+		M->TwoSided = true;
+		M->SetUsageByFlag(MATUSAGE_InstancedStaticMeshes, true);
+		auto* Color = Node<UMaterialExpressionVertexColor>(M);
+		auto* Custom = File(M, TEXT("Kulisy"), CMOT_Float3, {
+			{TEXT("Mask"), Color},
+			{TEXT("MaskA"), Color, TEXT("A")},
+			{TEXT("Up"), Component(M, Node<UMaterialExpressionVertexNormalWS>(M))},
+		});
+		verify(Lib::ConnectMaterialProperty(Custom, TEXT(""), MP_BaseColor));
+		ConnectGlow(M, Custom, PrimitiveData(M, TEXT("Glow"), ASjezdScene::GlowSlot));
+		Constant(M, 0.7f, MP_Roughness);
+		Constant(M, 0.25f, MP_Specular);
+		return M;
+	}
+
+	UMaterial* Net()
+	{
+		UMaterial* M = NewMaterial(TEXT("M_Sit"));
+		M->TwoSided = true;
+		M->BlendMode = BLEND_Masked;
+		M->DitherOpacityMask = true;
+		auto* Color = Node<UMaterialExpressionVertexColor>(M);
+		verify(Lib::ConnectMaterialProperty(Color, TEXT(""), MP_BaseColor));
+		verify(Lib::ConnectMaterialProperty(File(M, TEXT("Sit"), CMOT_Float1, {{TEXT("UV"), Coordinates(M, 0)}}), TEXT(""), MP_OpacityMask));
+		ConnectGlow(M, Color, Scalar(M, TEXT("Glow"), 0.25f));
+		Constant(M, 0.8f, MP_Roughness);
+		return M;
+	}
+
+	/** Snow dust: soft disc, opacity per instance. */
+	UMaterial* Spray()
+	{
+		UMaterial* M = NewMaterial(TEXT("M_Sprska"));
+		M->BlendMode = BLEND_Translucent;
+		M->SetShadingModel(MSM_Unlit);
+		M->TwoSided = true;
+		M->SetUsageByFlag(MATUSAGE_InstancedStaticMeshes, true);
+		// sunlit top, blue shade below: plain white would vanish against the snow
+		auto* Ball = Code(M, TEXT("return lerp(float3(0.20, 0.29, 0.42), float3(2.2, 2.3, 2.4), smoothstep(0.25, 0.70, UV.x));"), CMOT_Float3, {{TEXT("UV"), Coordinates(M, 0)}});
+		verify(Lib::ConnectMaterialProperty(Ball, TEXT(""), MP_EmissiveColor));
+		auto* Alpha = Node<UMaterialExpressionPerInstanceCustomData>(M);
+		auto* Disc = Code(M, TEXT("float R = saturate(1.0 - length(UV - 0.5) * 2.0); return Alpha * R * R * (3.0 - 2.0 * R);"), CMOT_Float1,
+			{{TEXT("UV"), Coordinates(M, 0)}, {TEXT("Alpha"), Alpha}});
+		verify(Lib::ConnectMaterialProperty(Disc, TEXT(""), MP_Opacity));
+		return M;
+	}
 }
 
 bool SjezdMaterials::BuildAll()
 {
+	using namespace SjezdMaterialsDetail;
 	bool bOk = true;
-	for (UMaterial* M : {SjezdMaterialsDetail::Track(), SjezdMaterialsDetail::Ghost()})
+	for (UMaterial* M : {Track(), Ghost(), Snow(), Mountains(), Props(), Net(), Spray()})
 	{
-		const bool bSaved = SjezdMaterialsDetail::Save(M);
+		const bool bSaved = Save(M);
 		UE_LOG(LogTemp, Display, TEXT("%s %s"), bSaved ? TEXT("saved") : TEXT("FAILED"), *M->GetPackage()->GetName());
 		bOk &= bSaved;
 	}

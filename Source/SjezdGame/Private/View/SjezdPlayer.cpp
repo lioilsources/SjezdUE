@@ -6,9 +6,9 @@
 #include "Engine/World.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
-#include "Play/SjezdCamera.h"
 #include "SjezdSim/Const.h"
-#include "View/SjezdBeep.h"
+#include "View/SjezdRider.h"
+#include "View/SjezdSynth.h"
 #include "View/SjezdTiers.h"
 #include "View/SjezdTrackActor.h"
 
@@ -31,7 +31,13 @@ ASjezdPawn::ASjezdPawn()
 	P.bOverride_AutoExposureBias = true;
 	P.AutoExposureBias = -0.4f;
 	P.bOverride_MotionBlurAmount = true;
-	P.MotionBlurAmount = 0.0f;
+	P.MotionBlurAmount = 0.0f; // set every frame, off in the calm camera
+	P.bOverride_MotionBlurMax = true;
+	P.MotionBlurMax = 3.0f;
+	P.bOverride_BloomIntensity = true;
+	P.BloomIntensity = 0.35f;
+	P.bOverride_VignetteIntensity = true;
+	P.VignetteIntensity = 0.25f;
 }
 
 void ASjezdPlayerController::BeginPlay()
@@ -42,10 +48,11 @@ void ASjezdPlayerController::BeginPlay()
 	SjezdTiers::Set(Tier);
 
 	Track = GetWorld()->SpawnActor<ASjezdTrackActor>();
-	Beep = NewObject<USjezdBeep>(this);
-	Beep->bAllowSpatialization = false;
-	Beep->RegisterComponent();
-	Beep->Start();
+	Rider = GetWorld()->SpawnActor<ASjezdRider>();
+	Synth = NewObject<USjezdSynth>(this);
+	Synth->bAllowSpatialization = false;
+	Synth->RegisterComponent();
+	Synth->Start();
 
 	Hud.Session = &Session;
 	Hud.Input = &Mixer;
@@ -55,7 +62,7 @@ void ASjezdPlayerController::BeginPlay()
 	if (Capture) Hud.bHidden = Capture->HideHud();
 	SetInputMode(FInputModeGameOnly());
 	Track->Show(Session.Discipline);
-	PlaceView();
+	PlaceView(0.0);
 }
 
 void ASjezdPlayerController::EndPlay(const EEndPlayReason::Type Reason)
@@ -82,6 +89,9 @@ void ASjezdPlayerController::HandleKeys()
 	{
 		Session.Reset(Discipline, bAssisted);
 		Mixer.Reset();
+		Feel.Reset();
+		Cues = {};
+		Rider->Clear();
 		Hud.bPaused = false;
 		Track->Show(Discipline);
 	};
@@ -121,24 +131,31 @@ FSjezdDevices ASjezdPlayerController::ReadDevices() const
 	return D;
 }
 
-void ASjezdPlayerController::PlayEvents()
+void ASjezdPlayerController::PlaySound()
 {
-	for (ESjezdEvent E : Session.Events)
-	{
-		if (E == ESjezdEvent::Beep) Beep->Play(660.0f, 0.15f);
-		else if (E == ESjezdEvent::Go) Beep->Play(1320.0f, 0.5f);
-	}
+	TArray<FSjezdTone> Tones;
+	Cues.Collect(Session, Session.Events, Tones);
 	Session.Events.Reset();
+	const FSjezdSoundState State = FSjezdSoundState::Of(Session, Hud.bPaused);
+	Synth->Update(State, Tones);
+	if (Capture) Capture->Sound(State, Tones);
 }
 
-void ASjezdPlayerController::PlaceView()
+void ASjezdPlayerController::PlaceView(double Dt)
 {
-	const FSjezdView View = SjezdCamera::ViewOf(Session.Discipline, Session.Pose(), Hud.bCalm);
+	const FSjezdPose Pose = Session.Pose();
+	const FSjezdLive Live = Session.Run().Live();
+	FSjezdView View = SjezdCamera::ViewOf(Session.Discipline, Pose, Hud.bCalm);
+	Feel.Apply(Session.Discipline, Pose, Live, Dt, Hud.bCalm, View);
 	if (ASjezdPawn* Eye = GetPawn<ASjezdPawn>())
 	{
 		Eye->SetActorLocationAndRotation(View.Eye, View.Rot);
 		Eye->Camera->SetFieldOfView(View.Fov);
+		Eye->Camera->PostProcessSettings.MotionBlurAmount = Hud.bCalm ? 0.0f : 0.35f;
 	}
+	int32 Width = 16, Height = 10;
+	GetViewportSize(Width, Height);
+	Rider->Update(Session.Discipline, Pose, Live, View, static_cast<double>(FMath::Max(1, Width)) / FMath::Max(1, Height), Dt);
 	Track->PlaceGhost(Session.Discipline, Session.GhostPose(), View.Eye, Hud.bGhost && Session.GhostVisible());
 }
 
@@ -146,12 +163,12 @@ void ASjezdPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
 	const ESjezdDiscipline Before = Session.Discipline;
-	if (Capture) Capture->Tick(DeltaTime, Session, Mixer.Last.Cx, *this);
+	if (Capture) Capture->Tick(DeltaTime, Session, Mixer.Last.Cx, *this, Track->Scene());
 	HandleKeys();
 	if (Session.Discipline != Before) Track->Show(Session.Discipline);
 	Mixer.Read(ReadDevices());
 	Hud.FrameMs = FMath::Lerp(Hud.FrameMs, DeltaTime * 1000.0, 0.1);
 	Hud.Steps = Hud.bPaused || (Capture && Capture->Frozen()) ? 0 : Session.Tick(DeltaTime, [this] { return Mixer.Sample(sjezd::DT); });
-	PlayEvents();
-	PlaceView();
+	PlaySound();
+	PlaceView(Hud.Steps > 0 ? DeltaTime : 0.0);
 }

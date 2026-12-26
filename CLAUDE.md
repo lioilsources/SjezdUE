@@ -24,9 +24,10 @@ Bez nainstalovaného enginu `test` přeskočí `ue test` a řekne to.
 
 - První `ue build` po změně `.uproject` trvá minuty, jinak do 15 s. `ue test` píše log do `run/ue-test.log`.
 - Pluginy jsou vypnuté ve výchozím stavu; nový se zapíná v `SjezdUE.uproject`, jen pro editor, pokud ho hra nepotřebuje.
-- `SjezdGame/Private`: `Gen` (sítě z jádra, čisté funkce), `Play` (jízda, session, kamera, vstup; bez objektů enginu), `View` (trať, HUD, hráč, snímky).
+- `SjezdGame/Private`: `Gen` (sítě z jádra, čisté funkce), `Play` (jízda, session, kamera, vstup) a `Sound` (syntéza zvuku) bez objektů enginu, `View` (trať, HUD, hráč, snímky).
 - Metry a centimetry převádí jen `SjezdUnits`.
-- Změna materiálu, světla nebo mapy: `ue build`, pak `ue levels`, pak `ue shots` a snímky si prohlédnout.
+- Změna materiálu (`Shaders/*.hlsl`) nebo geometrie: `ue build`, `ue bake`, `ue levels`. Změna světla: `ue build`, `ue levels`. Pak `ue shots` a snímky si prohlédnout.
+- Rychlý náhled: `ue shots|bench|video --only cernastena` (do `run/look`). Focení obou stupňů smí běžet naráz, `ue bench` jen sám.
 - Zjištěné pasti enginu: `docs/verdikt/overeni.md`.
 
 ## Ostatní

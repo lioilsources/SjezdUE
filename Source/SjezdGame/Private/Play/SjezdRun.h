@@ -8,7 +8,7 @@
 enum class ESjezdDiscipline : uint8 { Sjezd, Bob, Skeleton, Sane };
 constexpr int32 SJEZD_DISCIPLINES = 4;
 
-struct FSjezdTracks
+struct SJEZDGAME_API FSjezdTracks
 {
 	sjezd::Piste Piste;
 	sjezd::Trough Trough;
@@ -57,6 +57,8 @@ struct FSjezdLive
 	TArray<double, TInlineAllocator<sjezd::MAX_SPLITS>> Splits;
 	TArray<double, TInlineAllocator<sjezd::MAX_JUMPS>> Jumps;
 	int32 GatesPassed = 0, Gates = 0, Missed = 0, Hits = 0;
+	/** For the feel only: grip of the surface, skid and brake 0..1, lateral acceleration [m/s^2]. */
+	double Grip = 1.0, Skid = 0.0, Brake = 0.0, ALat = 0.0;
 	bool bSkid = false, bAir = false, bPushing = false, bStab = false, bHit = false;
 };
 
@@ -94,6 +96,7 @@ private:
 	sjezd::SledState Sled;
 	/** Aero posture of the sled rider, only for the view; the core applies cy at once. */
 	double SledPost = 0.0;
+	double SkiBrake = 0.0;
 	bool bPrevAction = false;
 	bool bDnf = false;
 	TOptional<FSjezdPose> Rolling;

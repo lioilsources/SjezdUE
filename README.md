@@ -2,7 +2,8 @@
 
 Sjezdová hra [Sjezd](https://github.com/lioilsources/Sjezd) v Unreal Engine 5.9. Test enginu: stejná fyzika a tratě, jiný obraz a zvuk.
 
-Hotová je šedá verze: všechny čtyři disciplíny jdou odjet klávesnicí nebo gamepadem, zatím bez textur a scenérie.
+Sjezdovka Černá stěna má plný obraz a zvuk (sníh, les, hory, sítě, sprška, vítr). Bob, skeleton a saně jdou odjet v šedé verzi.
+Porovnání s webem: `docs/shots/porovnani.html`.
 
 ```
 go run ./Tools/sjezdue ue build        # přeložit
