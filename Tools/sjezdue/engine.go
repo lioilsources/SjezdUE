@@ -109,11 +109,17 @@ func ue(sub string, args []string) error {
 			defer forget()
 		}
 		if platform != "" {
-			return command(filepath.Join(batch, "RunUAT.sh"), "BuildCookRun", "-project="+project, "-platform="+platform,
+			uat := []string{"BuildCookRun", "-project=" + project, "-platform=" + platform,
 				"-clientconfig=Development", "-build", "-cook", "-stage", "-pak",
 				// not -archive: on the Mac it copies an app without its content and libraries
-				"-stagingdirectory="+filepath.Join(root, "run/package"), "-nop4", "-utf8output",
-				"-ubtargs=-WaitMutex -UBADisableRemote").Run()
+				"-nop4", "-utf8output",
+				"-ubtargs=-WaitMutex -UBADisableRemote"}
+			if platform == "Android" {
+				uat = append(uat, "-package") // puts the content into the apk, but only from the default staging directory
+			} else {
+				uat = append(uat, "-stagingdirectory="+filepath.Join(root, "run/package"))
+			}
+			return command(filepath.Join(batch, "RunUAT.sh"), uat...).Run()
 		}
 	}
 	return errors.New("usage: ue build | test | bake | levels | smoke | shots | bench | video [--tier Plynula|Wow] [--only cernastena|kotlina] | editor | run <map> | package --platform mac|ios|android | install <iPhone>")

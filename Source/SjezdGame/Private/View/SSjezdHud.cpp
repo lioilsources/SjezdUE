@@ -8,6 +8,7 @@
 #include "View/SjezdTexts.h"
 #include "View/SjezdTiers.h"
 #include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SSafeZone.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
 
@@ -58,8 +59,10 @@ void SSjezdHud::Construct(const FArguments&, const FSjezdHudModel* InModel)
 			.ShadowColorAndOpacity(FLinearColor(0, 0, 0, 0.75))
 			.Text_Lambda(MoveTemp(Get));
 	};
-	auto Time = [this] { return FText::FromString(Clock(Model->Session->Run().Live().Time)); };
-	auto Speed = [this] { return FText::FromString(FString::Printf(TEXT("%.0f %s"), Model->Session->Pose().V * 3.6, *Tr(TEXT("hud.speed")))); };
+	// on the phone the menu buttons take the place of the numbers
+	auto Menu = [this] { return Model->bPhone && (Model->Session->Phase == ESjezdPhase::Ready || Model->bGyroTest); };
+	auto Time = [this, Menu] { return Menu() ? FText::GetEmpty() : FText::FromString(Clock(Model->Session->Run().Live().Time)); };
+	auto Speed = [this, Menu] { return Menu() ? FText::GetEmpty() : FText::FromString(FString::Printf(TEXT("%.0f %s"), Model->Session->Pose().V * 3.6, *Tr(TEXT("hud.speed")))); };
 	auto Count = [this]
 	{
 		const int32 N = Model->Session->Count();
@@ -68,7 +71,8 @@ void SSjezdHud::Construct(const FArguments&, const FSjezdHudModel* InModel)
 	SetVisibility(TAttribute<EVisibility>::CreateLambda([this] { return Model->bHidden ? EVisibility::Hidden : EVisibility::HitTestInvisible; }));
 	ChildSlot
 	[
-		SNew(SOverlay)
+		// clear of the notch and the round corners
+		SNew(SSafeZone).IsTitleSafe(true)[SNew(SOverlay)
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0, 24)[Text(34, Time)]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0, 80)
 		[
@@ -80,7 +84,7 @@ void SSjezdHud::Construct(const FArguments&, const FSjezdHudModel* InModel)
 			.Text(this, &SSjezdHud::Split)
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(32, 28)[Text(44, Speed)]
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(28, 24)[Text(17, [this] { return Info(); })]
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(28, 24)[Text(17, [this, Menu] { return Menu() ? FText::GetEmpty() : Info(); })]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[Text(110, Count)]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
 		[
@@ -91,7 +95,7 @@ void SSjezdHud::Construct(const FArguments&, const FSjezdHudModel* InModel)
 			.Visibility_Lambda([this] { return !Model->bGyroTest && Card().IsEmpty() ? EVisibility::Hidden : EVisibility::HitTestInvisible; })
 			[Text(20, [this] { return Model->bGyroTest ? Gyro() : Card(); }, "Regular")]
 		]
-		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(28, 24)[Text(13, [this] { return Debug(); }, "Mono")]
+		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(28, 24)[Text(13, [this] { return Debug(); }, "Mono")]]
 	];
 }
 
@@ -272,7 +276,7 @@ int32 SSjezdHud::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, cons
 	Box({0, Size.Y - 6}, {Size.X * Done, 6}, FLinearColor(1.0f, 0.35f, 0.02f, 1.0f));
 	// centre of mass
 	constexpr double Half = 44.0;
-	const FVector2D Centre(Half + 28, Size.Y - Half - 34);
+	const FVector2D Centre(Half + (Model->bPhone ? 0.06 * Size.X : 28.0), Size.Y - Half - 34);
 	Box(Centre - FVector2D(Half, Half), FVector2D(Half, Half) * 2, FLinearColor(0, 0, 0, 0.3));
 	Box(Centre - FVector2D(Half, 0.5), {2 * Half, 1}, FLinearColor(1, 1, 1, 0.35));
 	Box(Centre - FVector2D(0.5, Half), {1, 2 * Half}, FLinearColor(1, 1, 1, 0.35));

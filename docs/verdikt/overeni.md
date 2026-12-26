@@ -35,3 +35,7 @@
 | 10.4 mapy | odchylka | Obě tratě jsou v jedné mapě `Hory`, přepnutí disciplíny tak nenačítá. Nehraná trať je skrytá. Šedá verze zůstává v mapě `Seda`. |
 | 10.3 bake, Kotlina | platí | Celkem 257 sítí za zhruba 2 minuty. |
 | U5 Mesh Terrain | nezkoušeno | Volitelný pokus. Terén pod korytem dělá stejný generátor jako u sjezdovky a převis Kruhu řeší most. |
+| 13.2 iOS | sestaveno | Automatický podpis přes `CodeSigningTeam` v `Config/UserEngine.ini` mimo git. `.app` má 315 MB, minimum iOS 17. Na zařízení zatím nespuštěno. |
+| 13.2 Android | sestaveno | APK má 139 MB, na zařízení zatím nespuštěno. NDK r28c (engine dovoluje r27c až r29), minimum Android 8, cíl SDK 35, jen arm64 a Vulkan. S `DisableEnginePluginsByDefault` je nutné zapnout plugin `AndroidPermission`, jinak spadne překlad Javy. Data se do APK dostanou jen s přepínačem `-package` a jen z výchozí složky `Saved/StagedBuilds`. |
+| 13.3 osy gravitace | čeká na zařízení | Engine 5.9 vrací vektor v osách X dopředu, Y doprava, Z nahoru a otáčí ho podle displeje sám. Podle zdrojáků mu na šířku nesedí znaménka; hodnoty v `Config/DefaultSjezdGyro.ini` jsou odvozené, ne změřené. |
+| 13.3 `SSjezdGyroTest` | odchylka | Není samostatný widget, je to režim HUD (tlačítko Gyro). Hodnoty píše i do logu zařízení. |

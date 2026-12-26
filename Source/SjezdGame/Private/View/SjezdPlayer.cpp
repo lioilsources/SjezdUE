@@ -53,6 +53,7 @@ void ASjezdPlayerController::BeginPlay()
 		FString Gyro;
 		FConfigCacheIni::LoadGlobalIniFile(Gyro, TEXT("SjezdGyro"));
 		GConfig->GetVector(ANSI_TO_TCHAR(FPlatformProperties::IniPlatformName()), TEXT("Signs"), Tilt.Signs, Gyro);
+		Session.Reset(Session.Discipline, true);
 		bShowMouseCursor = !(PLATFORM_IOS || PLATFORM_ANDROID);
 	}
 	FString Tier = PLATFORM_IOS || PLATFORM_ANDROID ? TEXT("Mobil") : TEXT("Plynula");
