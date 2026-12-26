@@ -18,11 +18,12 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-const localConfig = "Tools/sjezdue/local.yaml" // not in git: engine: <path>, apple_team: <id>
+const localConfig = "Tools/sjezdue/local.yaml" // not in git: engine: <path>, apple_team: <id>, distribution: <path>
 
 type localSettings struct {
-	Engine    string `yaml:"engine"`
-	AppleTeam string `yaml:"apple_team"`
+	Engine       string `yaml:"engine"`
+	AppleTeam    string `yaml:"apple_team"`
+	Distribution string `yaml:"distribution"`
 }
 
 func readLocal() (localSettings, error) {
@@ -91,6 +92,10 @@ func ue(sub string, args []string) error {
 		if len(args) == 1 {
 			return command("xcrun", "devicectl", "device", "install", "app", "--device", args[0], "run/package/IOS/SjezdUE.app").Run()
 		}
+	case "testflight":
+		if len(args) == 0 || len(args) == 1 && args[0] == "--no-upload" {
+			return testflight(len(args) == 0)
+		}
 	case "smoke":
 		return ueSmoke()
 	case "shots", "bench", "video":
@@ -107,6 +112,9 @@ func ue(sub string, args []string) error {
 				return err
 			}
 			defer forget()
+			if err := writeIcon(); err != nil {
+				return err
+			}
 		}
 		if platform != "" {
 			uat := []string{"BuildCookRun", "-project=" + project, "-platform=" + platform,
@@ -122,7 +130,7 @@ func ue(sub string, args []string) error {
 			return command(filepath.Join(batch, "RunUAT.sh"), uat...).Run()
 		}
 	}
-	return errors.New("usage: ue build | test | bake | levels | smoke | shots | bench | video [--tier Plynula|Wow] [--only cernastena|kotlina] | editor | run <map> | package --platform mac|ios|android | install <iPhone>")
+	return errors.New("usage: ue build | test | bake | levels | smoke | shots | bench | video [--tier Plynula|Wow] [--only cernastena|kotlina] | editor | run <map> | package --platform mac|ios|android | install <iPhone> | testflight [--no-upload]")
 }
 
 // signingTeam lends the team id to the build through an ini file outside git; the Mac app is signed to run locally.

@@ -28,6 +28,7 @@ Bez nainstalovaného enginu `test` přeskočí `ue test` a řekne to.
 - Metry a centimetry převádí jen `SjezdUnits`.
 - Změna materiálu (`Shaders/*.hlsl`) nebo geometrie: `ue build`, `ue bake`, `ue levels`. Změna světla: `ue build`, `ue levels`. Pak `ue shots` a snímky si prohlédnout.
 - Rychlý náhled: `ue shots|bench|video --only cernastena` (do `run/look`). Focení obou stupňů smí běžet naráz, `ue bench` jen sám.
+- TestFlight: `ue package --platform ios`, pak `ue testflight` (`--no-upload` jen podepíše). Klíče a profil bere z checkoutu Distribution (`distribution:` v `local.yaml`).
 - Zjištěné pasti enginu: `docs/verdikt/overeni.md`.
 
 ## Ostatní

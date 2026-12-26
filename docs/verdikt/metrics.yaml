@@ -61,6 +61,10 @@ u6_ios_app_mb:
     - value: "315"
       at: 2026-12-26T05:35
       spec_id: 71ea6275
+u6_ios_ipa_mb:
+    - value: "122"
+      at: 2026-12-26T13:05
+      spec_id: 71ea6275
 ue_build_s:
     - value: "13.5"
       at: 2026-12-25T17:27
