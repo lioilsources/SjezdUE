@@ -209,9 +209,33 @@ namespace SjezdSceneryDetail
 		return Grid;
 	}
 
-	void AddTrees(const sjezd::Piste& Piste, const SjezdGen::FGround& Ground, TArray<FSjezdProp>& Out)
+	void AddMountains(const SjezdGen::FGround& Ground, TArray<FSjezdProp>& Out)
 	{
-		const TrackFrame& Frame = Piste.frame;
+		TArray<FSjezdMesh> Ridges;
+		Mountains(Ground).Emit(ESjezdPart::Mountains, 6000.0, Ridges);
+		for (int32 I = 0; I < Ridges.Num(); ++I)
+		{
+			FSjezdProp& P = Out.Add_GetRef(NewProp(*FString::Printf(TEXT("Hory_%02d"), I)));
+			P.Mesh = MoveTemp(Ridges[I]);
+			P.At.Add(FTransform::Identity);
+			P.bShadow = false;
+		}
+	}
+
+	/** Where trees may stand along one track. */
+	struct FForest
+	{
+		/** Half width of the track with everything that belongs to it [m]. */
+		TFunction<double(double S)> Half;
+		/** Distances from that half width [m]. */
+		double Nearest, Farthest;
+		/** Probability per cell of 5 x 5 m; clumps are added on top. */
+		TFunction<double(double S, double Clear)> Chance;
+		TFunction<double(const FVector2D& P, double S, double U)> Height;
+	};
+
+	void AddTrees(const TrackFrame& Frame, const FForest& Forest, TArray<FSjezdProp>& Out)
+	{
 		FRandomStream Random(1292);
 		constexpr int32 Kinds = 3;
 		const double Heights[Kinds] = {1350.0, 1850.0, 850.0};
@@ -227,12 +251,10 @@ namespace SjezdSceneryDetail
 		for (double S = 0.0; S < Frame.length(); S += 4.0)
 		{
 			const FBasis B = BasisAt(Frame, S);
-			Axis.Add({FVector2D(B.C) / CM, FVector2D(B.F).GetSafeNormal(), FVector2D(B.R), S, Frame.prop(Prop::W, S)});
+			Axis.Add({FVector2D(B.C) / CM, FVector2D(B.F).GetSafeNormal(), FVector2D(B.R), S, Forest.Half(S)});
 			Box += Axis.Last().P;
 		}
 		Box = Box.ExpandBy(240.0);
-		const auto* Forest = Frame.find("Lesni roura");
-		check(Forest);
 		constexpr double Cell = 5.0;
 		for (double Px = Box.Min.X; Px < Box.Max.X; Px += Cell)
 		{
@@ -246,7 +268,7 @@ namespace SjezdSceneryDetail
 				for (const FAxis& A : Axis)
 				{
 					const double D = FVector2D::Distance(A.P, P);
-					Clear = FMath::Min(Clear, D - A.W / 2.0);
+					Clear = FMath::Min(Clear, D - A.W);
 					if (D < Best)
 					{
 						Best = D;
@@ -254,14 +276,10 @@ namespace SjezdSceneryDetail
 					}
 				}
 				const double S = FMath::Clamp(Near->S + ((P - Near->P) | Near->F), 0.0, Frame.length() - 0.1), U = (P - Near->P) | Near->R;
-				if (Clear < SjezdGen::NetGap + 6.0 || Clear > 210.0 || Best > FMath::Abs(U) + 12.0) continue;
-				const bool bForest = S > Forest->s0 - 15.0 && S < Forest->s1 + 5.0;
-				if (S > Piste.s_fin - 45.0 && Clear < 45.0) continue; // room for the stands
-				const double Clumps = FMath::PerlinNoise2D(P / 42.0) * 0.55;
-				const double Chance = bForest && Clear < 70.0 ? 0.8 : FMath::Lerp(0.34, 0.16, Clear / 210.0) + Clumps;
-				if (Dice > Chance) continue;
-				const double Edge = Near->W / 2.0 + SjezdGen::SideWidth;
-				const double H = FMath::Abs(U) < Edge - 0.5 ? SjezdGen::SnowHeight(Piste, S, U) : Ground.Height(P);
+				if (Clear < Forest.Nearest || Clear > Forest.Farthest || Best > FMath::Abs(U) + 12.0) continue;
+				const double Chance = Forest.Chance(S, Clear);
+				if (Chance <= 0.0 || Dice > Chance + (Chance < 0.7 ? FMath::PerlinNoise2D(P / 42.0) * 0.55 : 0.0)) continue;
+				const double H = Forest.Height(P, S, U);
 				Out[First + Kind].At.Add(FTransform(FRotator(0.0, Turn, 0.0), FVector(P, H - 0.25) * CM, FVector(Size, Size, Size * (0.9 + 0.25 * Dice))));
 			}
 		}
@@ -311,7 +329,23 @@ TArray<FSjezdProp> SjezdGen::BuildPisteScenery(const sjezd::Piste& Piste)
 	const TrackFrame& Frame = Piste.frame;
 	const FGround Ground = PisteGround(Piste);
 	TArray<FSjezdProp> Out;
-	AddTrees(Piste, Ground, Out);
+	const auto* Pipe = Frame.find("Lesni roura");
+	check(Pipe);
+	FForest Forest;
+	Forest.Half = [&](double S) { return Frame.prop(Prop::W, S) / 2.0; };
+	Forest.Nearest = NetGap + 6.0;
+	Forest.Farthest = 210.0;
+	Forest.Chance = [&](double S, double Clear)
+	{
+		if (S > Piste.s_fin - 45.0 && Clear < 45.0) return 0.0; // room for the stands
+		return S > Pipe->s0 - 15.0 && S < Pipe->s1 + 5.0 && Clear < 70.0 ? 0.8 : FMath::Lerp(0.34, 0.16, Clear / 210.0);
+	};
+	Forest.Height = [&](const FVector2D& P, double S, double U)
+	{
+		const double Edge = Frame.prop(Prop::W, S) / 2.0 + SideWidth;
+		return FMath::Abs(U) < Edge - 0.5 ? SnowHeight(Piste, S, U) : Ground.MeshHeight(P, PisteGroundCell, PisteGroundMargin);
+	};
+	AddTrees(Frame, Forest, Out);
 
 	FSjezdProp Gates[2] = {NewProp(TEXT("BranaCervena")), NewProp(TEXT("BranaModra"))};
 	AddGate(Gates[0].Mesh, Red);
@@ -330,7 +364,7 @@ TArray<FSjezdProp> SjezdGen::BuildPisteScenery(const sjezd::Piste& Piste)
 	}
 	for (FSjezdProp& G : Gates)
 	{
-		G.bBright = true;
+		G.Glow = 0.4;
 		Out.Add(MoveTemp(G));
 	}
 	AddNets(Piste, Out);
@@ -357,7 +391,7 @@ TArray<FSjezdProp> SjezdGen::BuildPisteScenery(const sjezd::Piste& Piste)
 	}
 	for (FSjezdProp& B : Banners)
 	{
-		B.bBright = true;
+		B.Glow = 0.4;
 		Out.Add(MoveTemp(B));
 	}
 
@@ -370,7 +404,7 @@ TArray<FSjezdProp> SjezdGen::BuildPisteScenery(const sjezd::Piste& Piste)
 	};
 	FSjezdProp Finish = NewProp(TEXT("Cil"));
 	AddArch(Finish.Mesh, (Frame.prop(Prop::W, Piste.s_fin) + 2.0) * CM, 620.0, 210.0, TEXT("SJEZD"), Red);
-	Finish.bBright = true;
+	Finish.Glow = 0.4;
 	Out.Add(Place(MoveTemp(Finish), Piste.s_fin, 0.0));
 
 	// start hut: the rider looks out of it
@@ -394,15 +428,174 @@ TArray<FSjezdProp> SjezdGen::BuildPisteScenery(const sjezd::Piste& Piste)
 	Right.At.Append(Left.At);
 	Out.Add(MoveTemp(Right));
 
-	TArray<FSjezdMesh> Ridges;
-	Mountains(Ground).Emit(ESjezdPart::Mountains, 6000.0, Ridges);
-	for (int32 I = 0; I < Ridges.Num(); ++I)
+	AddMountains(Ground, Out);
+	return Out;
+}
+
+TArray<FSjezdProp> SjezdGen::BuildTroughScenery(const sjezd::Trough& Trough)
+{
+	using namespace SjezdSceneryDetail;
+	const TrackFrame& Frame = Trough.frame;
+	const FGround Ground = TroughGround(Trough);
+	TArray<FSjezdProp> Out;
+
+	FForest Forest;
+	Forest.Half = [](double) { return 3.5; }; // the shell with its roof
+	Forest.Nearest = 3.0;
+	Forest.Farthest = 150.0;
+	Forest.Chance = [&](double S, double Clear)
 	{
-		FSjezdProp& P = Out.Add_GetRef(NewProp(*FString::Printf(TEXT("Hory_%02d"), I)));
-		P.Mesh = MoveTemp(Ridges[I]);
-		P.At.Add(FTransform::Identity);
-		P.bShadow = false;
+		if (S > Trough.s_fin - 25.0 && S < Trough.s_fin + 60.0 && Clear < 22.0) return 0.0; // stands
+		return Clear < 6.0 ? 0.12 : FMath::Lerp(0.42, 0.20, Clear / 150.0);
+	};
+	Forest.Height = [&](const FVector2D& P, double, double) { return Ground.MeshHeight(P, TroughGroundCell, TroughGroundMargin); };
+	AddTrees(Frame, Forest, Out);
+
+	// roof of every turn: ribs, panes on the outer side, lamps under the ridge
+	constexpr double RibStep = 2.0, LampStep = 6.0;
+	constexpr int32 PaneRows = 6, LampRow = 7;
+	FSjezdProp Lamp = NewProp(TEXT("Svetlo"), 400.0);
+	Lamp.Mesh.AddBox(FVector::ZeroVector, X * 45.0, Y * 5.0, Z * 2.5);
+	Lamp.Mesh.Paint(0, FVector4f(1.0f, 0.90f, 0.72f, 0.0f));
+	Lamp.Glow = 9.0;
+	Lamp.bShadow = false;
+	int32 Roofs = 0;
+	bool bInside = false;
+	for (double S = 0.0; S < Frame.length(); S += RibStep)
+	{
+		const TArray<FVector2D> Roof = RoofAt(Frame, S), Next = S + RibStep < Frame.length() ? RoofAt(Frame, S + RibStep) : TArray<FVector2D>();
+		if (Roof.IsEmpty())
+		{
+			bInside = false;
+			continue;
+		}
+		if (!bInside)
+		{
+			bInside = true;
+			for (const TCHAR* Name : {TEXT("Zebra"), TEXT("Panely")})
+			{
+				FSjezdProp& P = Out.Add_GetRef(NewProp(*FString::Printf(TEXT("%s_%02d"), Name, Roofs)));
+				P.At.Add(FTransform::Identity);
+			}
+			Out.Last().Mesh.Part = ESjezdPart::Panel;
+			Out.Last().bShadow = false;
+			++Roofs;
+		}
+		FSjezdMesh &Ribs = Out[Out.Num() - 2].Mesh, &Panes = Out.Last().Mesh;
+		const FBasis B = BasisAt(Frame, S);
+		auto At = [](const FBasis& F, const FVector2D& P) { return F.At(P.X, P.Y); };
+		const int32 First = Ribs.Vertices.Num();
+		for (int32 K = 1; K < Roof.Num(); ++K) Ribs.AddBar(At(B, Roof[K - 1]), At(B, Roof[K]), 4.0);
+		if (!Next.IsEmpty())
+		{
+			const FBasis N = BasisAt(Frame, S + RibStep);
+			// purlins hold the panes
+			for (int32 K : {0, PaneRows}) Ribs.AddBar(At(B, Roof[K]), At(N, Next[K]), 2.5);
+			for (int32 K = 0; K < PaneRows; ++K)
+			{
+				const int32 V0 = Panes.Vertices.Num();
+				Panes.AddQuad(At(B, Roof[K]), At(N, Next[K]), At(N, Next[K + 1]), At(B, Roof[K + 1]));
+				const float K0 = static_cast<float>(K) / PaneRows, K1 = static_cast<float>(K + 1) / PaneRows, S0 = S, S1 = S + RibStep;
+				const FVector2f UV[] = {{K0, S0}, {K0, S1}, {K1, S1}, {K1, S0}};
+				for (int32 I = 0; I < 4; ++I) Panes.Vertices[V0 + I].UV = UV[I];
+			}
+		}
+		Ribs.Paint(First, FVector4f(0.05f, 0.065f, 0.085f, 0.0f));
+		if (FMath::Fmod(S, LampStep) == 0.0)
+		{
+			const FVector P = At(B, Roof[LampRow]) - B.N * 9.0;
+			Lamp.At.Add(FTransform(FRotationMatrix::MakeFromXZ(B.F, B.N).ToQuat(), P));
+		}
 	}
+	Out.Add(MoveTemp(Lamp));
+
+	// boards: the number of every turn at its entry, the distance every hundred metres
+	auto AddBoard = [&](const FString& Name, const FString& Text, double S, double Side, const FVector4f& Color, double Size)
+	{
+		FSjezdProp P = NewProp(*Name, 600.0);
+		const double Wide = FSjezdMesh::TextWidth(Text, Size) + Size * 0.6, High = Size * 1.5;
+		int32 First = 0;
+		P.Mesh.AddBox(FVector(0, 0, High / 2.0), X * 2.0, Y * (Wide / 2.0), Z * (High / 2.0));
+		P.Mesh.Paint(First, Color);
+		First = P.Mesh.Vertices.Num();
+		P.Mesh.AddText(Text, FVector(-3.5, -FSjezdMesh::TextWidth(Text, Size) / 2.0, High / 2.0 + Size / 2.0), Y, -Z, Size, 3.0);
+		P.Mesh.Paint(First, White);
+		First = P.Mesh.Vertices.Num();
+		P.Mesh.AddBox(FVector(4.0, 0, -140.0), X * 3.0, Y * 3.0, Z * 170.0);
+		P.Mesh.Paint(First, Metal);
+		P.Glow = 0.4;
+		const auto [L, R] = WallTops(Frame, S);
+		const FVector2D& Top = Side < 0.0 ? L : R;
+		const FBasis B = BasisAt(Frame, S);
+		P.At.Add(Upright(B.At(Top.X + Side * (0.45 + Wide / 200.0), Top.Y) + Z * 25.0, B.F));
+		Out.Add(MoveTemp(P));
+	};
+	for (const TrackFrame::Seg& Seg : Frame.segs())
+	{
+		const FString Name = UTF8_TO_TCHAR(Seg.d.name);
+		// on the inner side, where there is no banked wall
+		if (Name.Len() >= 2 && Name[0] == 'K' && FChar::IsDigit(Name[1])) AddBoard(TEXT("Cedule_") + Name.Left(2), Name.Left(2), FMath::Max(1.0, Seg.s0 - 2.0), -sjezd::sign(Frame.kappa(Seg.s0 + Seg.L / 2.0)), Red, 62.0);
+	}
+	for (int32 M = 100; M < Trough.s_fin; M += 100)
+	{
+		if (Frame.bank(M) > 0.05) continue; // a turn has its own board and a roof in the way
+		AddBoard(FString::Printf(TEXT("Metry_%d"), M), FString::FromInt(M), M, 1.0, Navy, 40.0);
+	}
+
+	// girders where the Kruh crosses over a lower part of the track
+	FSjezdProp Bridge = NewProp(TEXT("Most"));
+	for (double S = 0.0; S + 2.0 < Frame.length(); S += 2.0)
+	{
+		const FBasis B = BasisAt(Frame, S), N = BasisAt(Frame, S + 2.0);
+		const bool bOver = Ground.Points.ContainsByPredicate([&](const FGround::FPoint& Q)
+			{ return Q.Z < B.C.Z / CM - 1.5 && FVector2D::Distance(Q.P, FVector2D(B.C) / CM) < 13.0; });
+		if (!bOver) continue;
+		for (double Lat : {-1.0, 1.0})
+		{
+			Bridge.Mesh.AddBar(B.At(Lat, -0.35), N.At(Lat, -0.35), 7.0);
+			Bridge.Mesh.AddBar(B.At(Lat, -0.95), N.At(Lat, -0.95), 7.0);
+			Bridge.Mesh.AddBar(B.At(Lat, -0.95), N.At(Lat, -0.35), 4.0);
+		}
+		Bridge.Mesh.AddBar(B.At(-1.0, -0.95), B.At(1.0, -0.95), 4.0);
+	}
+	if (!Bridge.Mesh.Vertices.IsEmpty())
+	{
+		Bridge.Mesh.Paint(0, FVector4f(0.30f, 0.05f, 0.03f, 0.0f));
+		Bridge.At.Add(FTransform::Identity);
+		Out.Add(MoveTemp(Bridge));
+	}
+
+	auto Place = [&](FSjezdProp&& P, double S, double Lat, double H, bool bMirror = false)
+	{
+		const FBasis B = BasisAt(Frame, S);
+		FTransform T = Upright(B.At(Lat, H), B.F);
+		if (bMirror) T.SetScale3D(FVector(1.0, -1.0, 1.0));
+		P.At.Add(T);
+		return MoveTemp(P);
+	};
+	FSjezdProp Finish = NewProp(TEXT("Cil"));
+	AddArch(Finish.Mesh, 560.0, 330.0, 110.0, TEXT("SJEZD"), Red);
+	Finish.Glow = 0.4;
+	Out.Add(Place(MoveTemp(Finish), Trough.s_fin, 0.0, 0.0));
+
+	FSjezdProp Start = NewProp(TEXT("Start"));
+	for (double Side : {-1.0, 1.0}) Start.Mesh.AddBox(FVector(150.0, Side * 200.0, 60.0), X * 420.0, Y * 8.0, Z * 260.0);
+	Start.Mesh.Paint(0, Wood);
+	int32 First = Start.Mesh.Vertices.Num();
+	Start.Mesh.AddBox(FVector(150.0, 0, 332.0), X * 470.0, Y * 240.0, Z * 12.0);
+	Start.Mesh.Paint(First, Red);
+	First = Start.Mesh.Vertices.Num();
+	Start.Mesh.AddBox(FVector(150.0, 0, 356.0), X * 470.0, Y * 240.0, Z * 12.0);
+	Start.Mesh.Paint(First, White);
+	Out.Add(Place(MoveTemp(Start), 0.0, 0.0, 0.0));
+
+	FRandomStream Random(72);
+	FSjezdProp Stand = NewProp(TEXT("Tribuna"));
+	AddStand(Stand.Mesh, Random);
+	FSjezdProp Right = Place(MoveTemp(Stand), Trough.s_fin + 16.0, 4.6, -1.0), Left = Place(NewProp(TEXT("Tribuna")), Trough.s_fin + 16.0, -4.6, -1.0, true);
+	Right.At.Append(Left.At);
+	Out.Add(MoveTemp(Right));
+	AddMountains(Ground, Out);
 	return Out;
 }
 
@@ -493,6 +686,25 @@ TArray<FSjezdProp> SjezdGen::BuildBody()
 	return Out;
 }
 
+TArray<FSjezdProp> SjezdGen::BuildScene(bool bTrough)
+{
+	const FSjezdTracks& Tracks = FSjezdTracks::Get();
+	TArray<FSjezdProp> Out;
+	TMap<ESjezdPart, int32> Numbers;
+	for (FSjezdMesh& M : bTrough ? BuildTroughBody(Tracks.Trough) : BuildPisteSnow(Tracks.Piste))
+	{
+		const TCHAR* Kind = TEXT("Teren");
+		if (M.Part == ESjezdPart::Snow) Kind = TEXT("Trat");
+		if (M.Part == ESjezdPart::Ice) Kind = TEXT("Led");
+		if (M.Part == ESjezdPart::Concrete) Kind = TEXT("Beton");
+		FSjezdProp& P = Out.AddDefaulted_GetRef();
+		P.Name = FString::Printf(TEXT("%s_%02d"), Kind, Numbers.FindOrAdd(M.Part)++);
+		P.Mesh = MoveTemp(M);
+	}
+	Out.Append(bTrough ? BuildTroughScenery(Tracks.Trough) : BuildPisteScenery(Tracks.Piste));
+	return Out;
+}
+
 uint32 SjezdGen::Fingerprint()
 {
 	uint32 Crc = 0;
@@ -513,12 +725,12 @@ uint32 SjezdGen::Fingerprint()
 			for (int32 I = 0; I < 4; ++I) Add(V.Color[I] * 255.0);
 			Add(V.UV.X * 1000.0);
 			Add(V.UV.Y * 1000.0);
+			Add(V.UV1.X * 1000.0);
+			Add(V.UV1.Y * 1000.0);
 		}
 		Add(M.Triangles.Num());
 	};
-	const sjezd::Piste& Piste = FSjezdTracks::Get().Piste;
-	for (const FSjezdMesh& M : BuildPisteSnow(Piste)) AddMesh(M);
-	for (const TArray<FSjezdProp>& Props : {BuildPisteScenery(Piste), BuildBody()})
+	for (const TArray<FSjezdProp>& Props : {BuildScene(false), BuildScene(true), BuildBody()})
 	{
 		for (const FSjezdProp& P : Props)
 		{

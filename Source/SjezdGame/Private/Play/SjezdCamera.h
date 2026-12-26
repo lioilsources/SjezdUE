@@ -10,6 +10,8 @@ struct FSjezdView
 	FRotator Rot = FRotator::ZeroRotator;
 	/** Horizontal, the web uses FOVMODE_HORIZONTAL_FIXED too. */
 	double Fov = 80.0;
+	/** Darkened edges after a wall touch, 0..1. */
+	double Flash = 0.0;
 };
 
 /** Contact point and surface normal under the rider. */

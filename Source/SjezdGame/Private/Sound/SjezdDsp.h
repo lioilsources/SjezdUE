@@ -1,4 +1,4 @@
-// Ride sound synthesised sample by sample: wind, snow glide, edges, tones (spec ch. 12). No engine objects,
+// Ride sound synthesised sample by sample: wind, snow glide, edges, blades on ice, wall touches, tones (spec ch. 12). No engine objects,
 // so the tests and the video tool can render it too. Numbers from the web version (src/data/feel.ts).
 #pragma once
 
@@ -10,7 +10,7 @@ struct FSjezdSoundState
 	/** False = everything fades out (menu, pause). */
 	bool bOn = false;
 	bool bSled = false, bAir = false;
-	double V = 0.0, Post = 0.0, ALat = 0.0, Skid = 0.0, Grip = 1.0;
+	double V = 0.0, Post = 0.0, ALat = 0.0, Skid = 0.0, Grip = 1.0, G = 1.0;
 
 	static FSjezdSoundState Of(const FSjezdSession& Session, bool bPaused);
 };
@@ -18,6 +18,8 @@ struct FSjezdSoundState
 struct FSjezdTone
 {
 	float Hz = 0.0f, Seconds = 0.0f, Gain = 0.0f, Delay = 0.0f;
+	/** Wall touch: a dying thump with a scrape on top. */
+	bool bHit = false;
 };
 
 /** Tones for the session events, gates and splits; remembers what it has announced. */
@@ -27,7 +29,7 @@ public:
 	void Collect(const FSjezdSession& Session, TConstArrayView<ESjezdEvent> Events, TArray<FSjezdTone>& Out);
 
 private:
-	int32 Gates = 0, Splits = 0;
+	int32 Gates = 0, Splits = 0, Hits = 0;
 };
 
 class FSjezdDsp
@@ -76,8 +78,9 @@ private:
 	const float Rate;
 	FSjezdSoundState State;
 	FNoise Noise[2];
-	FBiquad WindFilter[2], SnowFilter[2], EdgeFilter[2];
-	FSmooth Master, Wind, WindHz, Snow, Edge, EdgeHz;
+	FBiquad WindFilter[2], SnowFilter[2], EdgeFilter[2], BladeFilter[2], ScrapeFilter;
+	FSmooth Master, Wind, WindHz, Snow, Edge, EdgeHz, Blade, Rattle;
+	float RattlePhase = 0.0f;
 	float Gust = 0.0f, GustTarget = 0.0f;
 	TArray<FVoice> Voices;
 };

@@ -74,6 +74,42 @@ bool FSjezdTreesTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSjezdTroughClearTest, "Sjezd.Gen.NothingInTheTrough", SjezdWowTestDetail::Flags)
+bool FSjezdTroughClearTest::RunTest(const FString&)
+{
+	const sjezd::Trough& Trough = FSjezdTracks::Get().Trough;
+	int32 Trees = 0, Lamps = 0, Boards = 0, Inside = 0;
+	double Closest = UE_BIG_NUMBER;
+	for (const FSjezdProp& P : SjezdGen::BuildScene(true))
+	{
+		const bool bTree = P.Name.StartsWith(TEXT("Strom"));
+		Boards += P.Name.StartsWith(TEXT("Cedule"));
+		if (P.Name == TEXT("Svetlo")) Lamps = P.At.Num();
+		if (bTree) Trees += P.At.Num();
+		// the lowest eye is 0.11 m and the highest 0.62 m above the floor: nothing but the track within that tunnel
+		const bool bRoof = P.Name.StartsWith(TEXT("Zebra")) || P.Name.StartsWith(TEXT("Panely"));
+		for (double S = 1.0; S < Trough.s_fin + 40.0; S += 2.0)
+		{
+			const sjezd::FrameSample A = Trough.frame.sample(S);
+			const FVector Eye(A.x * 100.0, -A.z * 100.0, A.y * 100.0 + 45.0);
+			if (bTree)
+			{
+				for (const FTransform& T : P.At) Closest = FMath::Min(Closest, FVector2D::Distance(FVector2D(T.GetLocation()), FVector2D(Eye)) / 100.0);
+			}
+			if (bRoof)
+			{
+				for (const FSjezdVertex& V : P.Mesh.Vertices) Inside += FVector::Distance(V.Pos, Eye) < 45.0;
+			}
+		}
+	}
+	AddInfo(FString::Printf(TEXT("%d trees, the closest %.1f m from the axis, %d lamps, %d boards"), Trees, Closest, Lamps, Boards));
+	TestTrue(TEXT("trees stand beside the shell"), Trees > 500 && Closest > 5.0);
+	TestEqual(TEXT("a board at every turn"), Boards, 9);
+	TestTrue(TEXT("lamps under the roofs"), Lamps > 40);
+	TestEqual(TEXT("roof vertices in the way of the rider"), Inside, 0);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSjezdDspTest, "Sjezd.Sound.FollowsTheRide", SjezdWowTestDetail::Flags)
 bool FSjezdDspTest::RunTest(const FString&)
 {
@@ -94,13 +130,20 @@ bool FSjezdDspTest::RunTest(const FString&)
 	S.ALat = 15.0;
 	S.Skid = 0.5;
 	const auto Skid = Listen(S);
-	for (const auto& [Name, H] : {TPair<const TCHAR*, SjezdWowTestDetail::FHeard>(TEXT("15 m/s"), Slow), {TEXT("35 m/s"), Fast}, {TEXT("tuck"), Tuck}, {TEXT("air"), Air}, {TEXT("skid"), Skid}})
+	S = {};
+	S.bOn = S.bSled = true;
+	S.V = 30.0;
+	const auto Ice = Listen(S);
+	S.G = 4.0;
+	const auto Press = Listen(S);
+	for (const auto& [Name, H] : {TPair<const TCHAR*, SjezdWowTestDetail::FHeard>(TEXT("15 m/s"), Slow), {TEXT("35 m/s"), Fast}, {TEXT("tuck"), Tuck}, {TEXT("air"), Air}, {TEXT("skid"), Skid}, {TEXT("ice"), Ice}, {TEXT("ice, 4 G"), Press}})
 	{
 		AddInfo(FString::Printf(TEXT("%s: rms %.3f, peak %.2f, %.0f crossings/s"), Name, H.Rms, H.Peak, H.Crossings));
 		TestTrue(FString(Name) + TEXT(" audible and not clipped"), H.Rms > 0.005 && H.Peak < 1.0);
 	}
 	TestTrue(TEXT("faster is louder"), Fast.Rms > 1.5 * Slow.Rms);
 	TestTrue(TEXT("the tuck is quieter"), Tuck.Rms < Fast.Rms);
+	TestTrue(TEXT("blades rattle under load"), Press.Rms > Ice.Rms);
 	TestTrue(TEXT("a skid hisses"), Skid.Crossings > 1.5 * Fast.Crossings);
 	return true;
 }

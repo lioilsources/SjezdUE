@@ -23,6 +23,6 @@ items:
   - {id: U2-3, milestone: U2, name: "test Sjezd.Sim.Golden uvnitř enginu, 18/18", size: S, status: hotovo, done: 2026-12-25, evidence: "sjezdue ue test: 18/18 otisků na bit shodných se simcli"}
   - {id: U3-1, milestone: U3, name: "šedý Unreal", size: L, status: hotovo, done: 2026-12-25, evidence: "sjezdue ue test: 7 prošlo; sjezdue ue bench: 8/8 jízd klávesami, 100–104 fps; docs/shots/ue/Plynula"}
   - {id: U4-1, milestone: U4, name: "Wow: Černá stěna, pak STOP", size: L, status: hotovo, done: 2026-12-26, evidence: "sjezdue ue shots (oba stupně, cíle jasu splněné); ue bench: Plynula 76 fps, Wow 30 fps; docs/shots/porovnani.html"}
-  - {id: U5-1, milestone: U5, name: "Wow: Kotlina", size: L, status: todo}
+  - {id: U5-1, milestone: U5, name: "Wow: Kotlina", size: L, status: hotovo, done: 2026-12-26, evidence: "sjezdue ue bench --only kotlina: 6/6 jízd, Plynula 80 fps, Wow 32–35 fps; docs/shots/porovnani.html; Sjezd.Gen.NothingInTheTrough"}
   - {id: U6-1, milestone: U6, name: "telefon, pak STOP", size: L, status: todo}
   - {id: U7-1, milestone: U7, name: "verdikt", size: M, status: todo}

@@ -59,6 +59,8 @@ struct FSjezdLive
 	int32 GatesPassed = 0, Gates = 0, Missed = 0, Hits = 0;
 	/** For the feel only: grip of the surface, skid and brake 0..1, lateral acceleration [m/s^2]. */
 	double Grip = 1.0, Skid = 0.0, Brake = 0.0, ALat = 0.0;
+	/** Seconds since the last wall touch and its speed across [m/s], + to the right. */
+	double HitAge = 99.0, HitV = 0.0;
 	bool bSkid = false, bAir = false, bPushing = false, bStab = false, bHit = false;
 };
 

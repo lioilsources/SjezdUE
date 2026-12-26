@@ -12,10 +12,8 @@
 #include "Engine/World.h"
 #include "Factories/WorldFactory.h"
 #include "GameFramework/PlayerStart.h"
-#include "Gen/SjezdGen.h"
 #include "Gen/SjezdScenery.h"
 #include "Misc/PackageName.h"
-#include "Play/SjezdRun.h"
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
 #include "View/SjezdScene.h"
@@ -84,7 +82,7 @@ namespace
 		Fog->SetStartDistance(15000.0f);
 	}
 
-	void LightCernaStena(UWorld* World)
+	void LightHory(UWorld* World)
 	{
 		UDirectionalLightComponent* Sun = AddSun(World, 8.0f);
 		Sun->SetLightColor(FLinearColor(1.0f, 0.95f, 0.88f));
@@ -110,33 +108,19 @@ namespace
 		World->SpawnActor<AVolumetricCloud>(); // only in the tier Wow (r.VolumetricCloud)
 	}
 
-	UStaticMesh* Baked(const FString& Name)
+	bool PlaceScene(UWorld* World, bool bTrough)
 	{
-		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Generated/CernaStena/SM_%s.SM_%s"), *Name, *Name));
-		if (!Mesh) UE_LOG(LogSjezdLevels, Error, TEXT("SM_%s is missing, run sjezdue ue bake"), *Name);
-		return Mesh;
-	}
-
-	bool PlaceCernaStena(UWorld* World)
-	{
+		const TCHAR* Folder = bTrough ? TEXT("Kotlina") : TEXT("CernaStena");
 		ASjezdScene* Scene = World->SpawnActor<ASjezdScene>();
-		const sjezd::Piste& Piste = FSjezdTracks::Get().Piste;
+		Scene->bTrough = bTrough;
 		bool bOk = true;
-		auto Add = [&](const FString& Name, const TArray<FTransform>& At, double Cull, bool bShadow, float Glow)
+		for (const FSjezdProp& P : SjezdGen::BuildScene(bTrough))
 		{
-			UStaticMesh* Mesh = Baked(Name);
-			if (Mesh) Scene->Add(Mesh, At, Cull, bShadow, Glow);
+			UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Generated/%s/SM_%s.SM_%s"), Folder, *P.Name, *P.Name));
+			if (Mesh) Scene->Add(Mesh, P.At, P.Cull, P.bShadow, P.Glow);
+			else UE_LOG(LogSjezdLevels, Error, TEXT("%s/SM_%s is missing, run sjezdue ue bake"), Folder, *P.Name);
 			bOk &= Mesh != nullptr;
-		};
-		TMap<ESjezdPart, int32> Numbers;
-		for (const FSjezdMesh& M : SjezdGen::BuildPisteSnow(Piste))
-		{
-			Add(FString::Printf(TEXT("%s_%02d"), M.Part == ESjezdPart::Snow ? TEXT("Trat") : TEXT("Teren"), Numbers.FindOrAdd(M.Part)++), {}, 0.0, true, 0.0f);
-		}
-		for (const FSjezdProp& P : SjezdGen::BuildPisteScenery(Piste))
-		{
-			Add(P.Name, P.At, P.Cull, P.bShadow, P.bBright ? 0.4f : 0.0f);
-			UE_LOG(LogSjezdLevels, Display, TEXT("%s: %d x %d triangles"), *P.Name, P.At.Num(), P.Mesh.Triangles.Num());
+			UE_LOG(LogSjezdLevels, Display, TEXT("%s/%s: %d x %d triangles"), Folder, *P.Name, FMath::Max(1, P.At.Num()), P.Mesh.Triangles.Num());
 		}
 		return bOk;
 	}
@@ -149,10 +133,12 @@ int32 USjezdLevelsCommandlet::Main(const FString&)
 	LightSeda(Seda); // the tracks are built by the game when the map loads
 	bool bOk = SaveMap(Seda);
 
-	UWorld* Stena = NewMap(TEXT("CernaStena"));
-	Stena->SpawnActor<APlayerStart>();
-	LightCernaStena(Stena);
-	bOk &= PlaceCernaStena(Stena);
-	bOk &= SaveMap(Stena);
+	// both tracks in one map, so that changing the discipline needs no loading
+	UWorld* Hory = NewMap(TEXT("Hory"));
+	Hory->SpawnActor<APlayerStart>();
+	LightHory(Hory);
+	bOk &= PlaceScene(Hory, false);
+	bOk &= PlaceScene(Hory, true);
+	bOk &= SaveMap(Hory);
 	return bOk ? 0 : 1;
 }

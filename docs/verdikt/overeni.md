@@ -32,4 +32,6 @@
 | 11.3 podpovrchový rozptyl | nepoužito | Modrý stín dává barva světla oblohy. Cena rozptylu na M1 se neměřila. |
 | 11.5 Niagara přes MCP | odchylka | Rovnou náhradní cesta z plánu, instancované čtverce řízené z C++: systém vyrobený přes MCP by neměl generátor v kódu (UR5). |
 | 12 `USynthComponent` | platí | Zvuk počítá čistá třída `FSjezdDsp`, proto ho umí i testy a video (`ue video` má zvukovou stopu). Parametry jdou přes `SynthCommand`, ne přes atomické proměnné. |
-| 10.4 mapa Kotlina | odloženo do U5 | Do té doby se šedé koryto staví za běhu i v mapě `CernaStena`. |
+| 10.4 mapy | odchylka | Obě tratě jsou v jedné mapě `Hory`, přepnutí disciplíny tak nenačítá. Nehraná trať je skrytá. Šedá verze zůstává v mapě `Seda`. |
+| 10.3 bake, Kotlina | platí | Celkem 257 sítí za zhruba 2 minuty. |
+| U5 Mesh Terrain | nezkoušeno | Volitelný pokus. Terén pod korytem dělá stejný generátor jako u sjezdovky a převis Kruhu řeší most. |

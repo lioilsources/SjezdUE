@@ -152,6 +152,7 @@ void ASjezdPlayerController::PlaceView(double Dt)
 		Eye->SetActorLocationAndRotation(View.Eye, View.Rot);
 		Eye->Camera->SetFieldOfView(View.Fov);
 		Eye->Camera->PostProcessSettings.MotionBlurAmount = Hud.bCalm ? 0.0f : 0.35f;
+		Eye->Camera->PostProcessSettings.VignetteIntensity = 0.25f + 0.9f * View.Flash;
 	}
 	int32 Width = 16, Height = 10;
 	GetViewportSize(Width, Height);

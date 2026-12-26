@@ -2,6 +2,8 @@
 #pragma once
 
 #include "Gen/SjezdMesh.h"
+#include "SjezdSim/Piste.h"
+#include "SjezdSim/Trough.h"
 #include "SjezdUnits.h"
 
 namespace SjezdGen
@@ -31,6 +33,19 @@ namespace SjezdGen
 			return FMath::Min(H, NearZ + Cap);
 		}
 
+		/** Height of the coarse triangles made by Build, for things that stand on them. */
+		double MeshHeight(const FVector2D& At, double Cell, double Margin) const
+		{
+			FBox2D Box(ForceInit);
+			for (const FPoint& Q : Points) Box += Q.P;
+			const FVector2D G = (At - Box.ExpandBy(Margin).Min) / Cell, I(FMath::Floor(G.X), FMath::Floor(G.Y)), F = G - I;
+			auto H = [&](double X, double Y) { return Height(Box.ExpandBy(Margin).Min + (I + FVector2D(X, Y)) * Cell); };
+			const double A = H(0, 0), C = H(1, 1);
+			// the diagonal runs from (0, 0) to (1, 1)
+			if (F.X > F.Y) return A + (H(1, 0) - A) * F.X + (C - H(1, 0)) * F.Y;
+			return A + (H(0, 1) - A) * F.Y + (C - H(0, 1)) * F.X;
+		}
+
 		void Build(double Cell, double Margin, TArray<FSjezdMesh>& Out) const
 		{
 			FBox2D Box(ForceInit);
@@ -55,6 +70,8 @@ namespace SjezdGen
 		}
 	};
 
-	constexpr double PisteGroundCell = 16.0;
+	constexpr double PisteGroundCell = 16.0, PisteGroundMargin = 300.0;
 	FGround PisteGround(const sjezd::Piste& Piste);
+	constexpr double TroughGroundCell = 12.0, TroughGroundMargin = 180.0;
+	FGround TroughGround(const sjezd::Trough& Trough);
 }

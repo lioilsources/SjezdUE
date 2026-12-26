@@ -4,10 +4,11 @@
 #include "CoreMinimal.h"
 
 /** Which material a mesh gets. */
-enum class ESjezdPart : uint8 { Snow, Ice, Concrete, Ribs, GateRed, GateBlue, Net, Ground, Mountains, Props, NetCloth };
+enum class ESjezdPart : uint8 { Snow, Ice, Concrete, Ribs, GateRed, GateBlue, Net, Ground, Mountains, Props, NetCloth, Panel };
 
 /**
  * Track parts: vertex colour R = ice, G = baked shading, B = deep snow, A = jump lip; UV0 = (u, s) in metres,
+ * for ice UV0.x is the length along the cross-section and UV1 = (height above the floor, 0); on the piste
  * UV1 = metres inside the edge of the groomed piste, metres right of the racing line.
  * Props: vertex colour = albedo, A = snow cover.
  */

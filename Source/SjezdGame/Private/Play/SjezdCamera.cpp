@@ -85,7 +85,15 @@ void FSjezdFeel::Apply(ESjezdDiscipline Discipline, const FSjezdPose& P, const F
 		Drop += (Target - Drop) * FMath::Min(1.0, Dt / DropTau);
 		View.Eye.Z -= Drop * SjezdUnits::CM;
 	}
+	// a wall touch throws the eye off the wall: damped wobble and a short flash at the edges
+	constexpr double JoltPerV = 0.025, JoltMax = 0.07, JoltDecay = 0.22, JoltHz = 9.0, FlashT = 0.25, FlashPerV = 0.35;
+	if (Live.HitAge < FlashT) View.Flash = FMath::Min(1.0, FlashPerV * FMath::Abs(Live.HitV)) * (1.0 - Live.HitAge / FlashT);
 	if (bCalm || P.bAir) return;
+	if (Live.HitAge < 1.5)
+	{
+		const double Jolt = FMath::Min(JoltMax, JoltPerV * FMath::Abs(Live.HitV)) * FMath::Exp(-Live.HitAge / JoltDecay) * FMath::Cos(UE_DOUBLE_TWO_PI * JoltHz * Live.HitAge);
+		View.Eye -= Right * (FMath::Sign(Live.HitV) * Jolt * SjezdUnits::CM);
+	}
 	const double Amp = PerV * P.V * Rough[static_cast<int32>(Discipline)] * (Live.Grip < 1.0 ? IceRough : 1.0);
 	Phase = FMath::Fmod(Phase + FMath::Lerp(HzMin, HzMax, FMath::Clamp(P.V / 40.0, 0.0, 1.0)) * Dt, 1000.0);
 	const double K = UE_DOUBLE_TWO_PI * Phase;

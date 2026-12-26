@@ -147,7 +147,7 @@ func ueCapture(kind, tier, only, editor, project, root string) error {
 		return err
 	}
 	name := map[string]string{"shots": "Shots", "bench": "Bench", "video": "Video"}[kind]
-	args := append([]string{project, "/Game/Maps/CernaStena", "-game", "-windowed", "-unattended", "-nosplash", "-stdout", "-FullStdOutLogOutput",
+	args := append([]string{project, "/Game/Maps/Hory", "-game", "-windowed", "-unattended", "-nosplash", "-stdout", "-FullStdOutLogOutput",
 		"-SjezdTier=" + tier, noMCP, "-Sjezd" + name + "=" + target}, size...)
 	if only != "" {
 		args = append(args, "-SjezdOnly="+only)
@@ -179,6 +179,9 @@ func ueCapture(kind, tier, only, editor, project, root string) error {
 		fmt.Printf("ue shots: %d images\n", len(shots))
 		if only == "" && len(shots) != 16 {
 			return errors.New("16 images expected, see " + logFile)
+		}
+		if only == "kotlina" { // the targets are about snow on the piste
+			return nil
 		}
 		return measureShots(target, filepath.Join(root, "run/shots-measure", tier))
 	}

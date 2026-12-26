@@ -78,9 +78,9 @@ void ASjezdTrackActor::BeginPlay()
 	Super::BeginPlay();
 	const double T0 = FPlatformTime::Seconds();
 	const FSjezdTracks& Tracks = FSjezdTracks::Get();
-	for (TActorIterator<ASjezdScene> It(GetWorld()); It; ++It) PisteScene = *It;
+	for (TActorIterator<ASjezdScene> It(GetWorld()); It; ++It) (It->bTrough ? TroughScene : PisteScene) = *It;
 	if (!PisteScene) Build(SjezdGen::BuildPiste(Tracks.Piste), FVector4f(-9.0f, Tracks.Piste.s_fin, 0.0f, 0.0f), Piste);
-	Build(SjezdGen::BuildTrough(Tracks.Trough), FVector4f(sjezd::ICE_CLOCK, Tracks.Trough.s_fin, 0.0f, 0.0f), Trough);
+	if (!TroughScene) Build(SjezdGen::BuildTrough(Tracks.Trough), FVector4f(sjezd::ICE_CLOCK, Tracks.Trough.s_fin, 0.0f, 0.0f), Trough);
 	Ghost->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
 	GhostMaterial = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_SedaDuch.M_SedaDuch")), this);
 	Ghost->SetMaterial(0, GhostMaterial);
@@ -120,7 +120,9 @@ void ASjezdTrackActor::Show(ESjezdDiscipline Discipline)
 {
 	const bool bPiste = Discipline == ESjezdDiscipline::Sjezd;
 	for (UDynamicMeshComponent* C : Piste) C->SetVisibility(bPiste);
+	bTroughShown = !bPiste;
 	if (PisteScene) PisteScene->SetActorHiddenInGame(!bPiste);
+	if (TroughScene) TroughScene->SetActorHiddenInGame(bPiste);
 	for (UDynamicMeshComponent* C : Trough) C->SetVisibility(!bPiste);
 }
 

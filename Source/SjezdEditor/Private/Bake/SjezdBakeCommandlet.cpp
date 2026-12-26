@@ -8,7 +8,6 @@
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
-#include "Play/SjezdRun.h"
 #include "SjezdSim/Spec.gen.h"
 #include "StaticMeshAttributes.h"
 #include "UObject/Package.h"
@@ -26,6 +25,9 @@ namespace SjezdBakeDetail
 		case ESjezdPart::Ground: return TEXT("M_Snih");
 		case ESjezdPart::Mountains: return TEXT("M_Hory");
 		case ESjezdPart::NetCloth: return TEXT("M_Sit");
+		case ESjezdPart::Ice: return TEXT("M_Led");
+		case ESjezdPart::Concrete: return TEXT("M_Beton");
+		case ESjezdPart::Panel: return TEXT("M_Panel");
 		default: return TEXT("M_Kulisy");
 		}
 	}
@@ -100,25 +102,15 @@ int32 USjezdBakeCommandlet::Main(const FString&)
 {
 	using namespace SjezdBakeDetail;
 	bool bOk = SjezdMaterials::BuildAll();
-	const sjezd::Piste& Piste = FSjezdTracks::Get().Piste;
 	int32 Count = 0;
-	TMap<ESjezdPart, int32> Numbers;
-	for (const FSjezdMesh& M : SjezdGen::BuildPisteSnow(Piste))
+	auto BakeAll = [&](const TCHAR* Folder, const TArray<FSjezdProp>& Props)
 	{
-		const TCHAR* Kind = M.Part == ESjezdPart::Snow ? TEXT("Trat") : TEXT("Teren");
-		bOk &= Bake(TEXT("CernaStena"), FString::Printf(TEXT("%s_%02d"), Kind, Numbers.FindOrAdd(M.Part)++), M);
-		++Count;
-	}
-	for (const FSjezdProp& P : SjezdGen::BuildPisteScenery(Piste))
-	{
-		bOk &= Bake(TEXT("CernaStena"), P.Name, P.Mesh);
-		++Count;
-	}
-	for (const FSjezdProp& P : SjezdGen::BuildBody())
-	{
-		bOk &= Bake(TEXT("Telo"), P.Name, P.Mesh);
-		++Count;
-	}
+		for (const FSjezdProp& P : Props) bOk &= Bake(Folder, P.Name, P.Mesh);
+		Count += Props.Num();
+	};
+	BakeAll(TEXT("CernaStena"), SjezdGen::BuildScene(false));
+	BakeAll(TEXT("Kotlina"), SjezdGen::BuildScene(true));
+	BakeAll(TEXT("Telo"), SjezdGen::BuildBody());
 	// the test Sjezd.Gen.Stamp compares it with the generators
 	bOk &= FFileHelper::SaveStringToFile(FString::Printf(TEXT("{\"spec_id\": \"%s\", \"geometry\": \"%08x\"}\n"), ANSI_TO_TCHAR(sjezd::SPEC_ID), SjezdGen::Fingerprint()),
 		*(FPaths::ProjectContentDir() / TEXT("Generated/STAMP.json")));

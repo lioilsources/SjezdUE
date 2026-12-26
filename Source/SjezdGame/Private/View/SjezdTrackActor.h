@@ -23,14 +23,17 @@ public:
 	/** Silhouette standing on the surface; fades out near the eye so that it never blocks the view. */
 	void PlaceGhost(ESjezdDiscipline Discipline, const FSjezdPose& Pose, const FVector& Eye, bool bVisible);
 
-	/** Baked piste, null in the grey map. */
-	class ASjezdScene* Scene() const { return PisteScene; }
+	/** Baked track on show, null in the grey map. */
+	class ASjezdScene* Scene() const { return bTroughShown ? TroughScene : PisteScene; }
 
 private:
 	void Build(const TArray<struct FSjezdMesh>& Meshes, const FVector4f& Lines, TArray<TObjectPtr<UDynamicMeshComponent>>& Out);
 
 	UPROPERTY(Transient)
 	TObjectPtr<ASjezdScene> PisteScene;
+	UPROPERTY(Transient)
+	TObjectPtr<ASjezdScene> TroughScene;
+	bool bTroughShown = false;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UDynamicMeshComponent>> Piste;
 	UPROPERTY(Transient)
