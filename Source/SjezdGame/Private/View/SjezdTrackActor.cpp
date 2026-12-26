@@ -9,6 +9,8 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Play/SjezdCamera.h"
 #include "SjezdSim/Const.h"
+#include "EngineUtils.h"
+#include "View/SjezdScene.h"
 
 namespace SjezdTrackDetail
 {
@@ -25,7 +27,7 @@ namespace SjezdTrackDetail
 		case ESjezdPart::GateRed: return {FLinearColor(0.70f, 0.015f, 0.01f), 0.0f, 0.6f};
 		case ESjezdPart::GateBlue: return {FLinearColor(0.01f, 0.05f, 0.70f), 0.0f, 0.6f};
 		case ESjezdPart::Net: return {FLinearColor(1.0f, 0.17f, 0.005f), 0.0f, 0.6f};
-		case ESjezdPart::Ground: break;
+		default: break;
 		}
 		return {FLinearColor(0.42f, 0.48f, 0.50f), 0.0f};
 	}
@@ -76,7 +78,8 @@ void ASjezdTrackActor::BeginPlay()
 	Super::BeginPlay();
 	const double T0 = FPlatformTime::Seconds();
 	const FSjezdTracks& Tracks = FSjezdTracks::Get();
-	Build(SjezdGen::BuildPiste(Tracks.Piste), FVector4f(-9.0f, Tracks.Piste.s_fin, 0.0f, 0.0f), Piste);
+	for (TActorIterator<ASjezdScene> It(GetWorld()); It; ++It) PisteScene = *It;
+	if (!PisteScene) Build(SjezdGen::BuildPiste(Tracks.Piste), FVector4f(-9.0f, Tracks.Piste.s_fin, 0.0f, 0.0f), Piste);
 	Build(SjezdGen::BuildTrough(Tracks.Trough), FVector4f(sjezd::ICE_CLOCK, Tracks.Trough.s_fin, 0.0f, 0.0f), Trough);
 	Ghost->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
 	GhostMaterial = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_SedaDuch.M_SedaDuch")), this);
@@ -117,6 +120,7 @@ void ASjezdTrackActor::Show(ESjezdDiscipline Discipline)
 {
 	const bool bPiste = Discipline == ESjezdDiscipline::Sjezd;
 	for (UDynamicMeshComponent* C : Piste) C->SetVisibility(bPiste);
+	if (PisteScene) PisteScene->SetActorHiddenInGame(!bPiste);
 	for (UDynamicMeshComponent* C : Trough) C->SetVisibility(!bPiste);
 }
 

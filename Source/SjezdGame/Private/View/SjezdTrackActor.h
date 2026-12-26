@@ -1,4 +1,5 @@
-// Both tracks and the ghost, built from the generators when the map loads (plan ch. 10.2). No collisions.
+// Both tracks and the ghost. A track with a baked scene in the map uses it, the other is built grey from the
+// generators when the map loads (plan ch. 10.2). No collisions.
 #pragma once
 
 #include "GameFramework/Actor.h"
@@ -22,9 +23,14 @@ public:
 	/** Silhouette standing on the surface; fades out near the eye so that it never blocks the view. */
 	void PlaceGhost(ESjezdDiscipline Discipline, const FSjezdPose& Pose, const FVector& Eye, bool bVisible);
 
+	/** Baked piste, null in the grey map. */
+	class ASjezdScene* Scene() const { return PisteScene; }
+
 private:
 	void Build(const TArray<struct FSjezdMesh>& Meshes, const FVector4f& Lines, TArray<TObjectPtr<UDynamicMeshComponent>>& Out);
 
+	UPROPERTY(Transient)
+	TObjectPtr<ASjezdScene> PisteScene;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UDynamicMeshComponent>> Piste;
 	UPROPERTY(Transient)

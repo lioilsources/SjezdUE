@@ -4,14 +4,17 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+#include "Play/SjezdCamera.h"
 #include "Play/SjezdSession.h"
+#include "Sound/SjezdDsp.h"
 #include "View/SSjezdHud.h"
 #include "View/SjezdCapture.h"
 #include "SjezdPlayer.generated.h"
 
 class ASjezdTrackActor;
 class UCameraComponent;
-class USjezdBeep;
+class ASjezdRider;
+class USjezdSynth;
 
 UCLASS()
 class ASjezdGameMode : public AGameModeBase
@@ -48,16 +51,20 @@ private:
 	bool Pressed(std::initializer_list<FKey> Keys) const;
 	void HandleKeys();
 	FSjezdDevices ReadDevices() const;
-	void PlayEvents();
-	void PlaceView();
+	void PlaySound();
+	void PlaceView(double Dt);
 
 	FSjezdSession Session;
 	FSjezdInputMixer Mixer;
 	FSjezdHudModel Hud;
+	FSjezdFeel Feel;
+	FSjezdCues Cues;
 	TSharedPtr<SSjezdHud> HudWidget;
 	TUniquePtr<FSjezdCapture> Capture;
 	UPROPERTY(Transient)
 	TObjectPtr<ASjezdTrackActor> Track;
 	UPROPERTY(Transient)
-	TObjectPtr<USjezdBeep> Beep;
+	TObjectPtr<ASjezdRider> Rider;
+	UPROPERTY(Transient)
+	TObjectPtr<USjezdSynth> Synth;
 };

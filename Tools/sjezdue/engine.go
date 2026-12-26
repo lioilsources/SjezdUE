@@ -58,8 +58,9 @@ func ue(sub string, args []string) error {
 	case "build":
 		return command(filepath.Join(batch, "Mac/Build.sh"), "SjezdUEEditor", "Mac", "Development", "-project="+project,
 			"-WaitMutex", "-UBADisableRemote").Run() // one machine: the build accelerator has no reason to listen on the network
-	case "levels":
-		return command(editor+"-Cmd", project, "-run=SjezdLevels", "-unattended", "-nopause", "-nullrhi", "-stdout").Run()
+	case "bake", "levels":
+		commandlet := map[string]string{"bake": "SjezdBake", "levels": "SjezdLevels"}[sub]
+		return command(editor+"-Cmd", project, "-run="+commandlet, "-unattended", "-nopause", "-nullrhi", "-stdout").Run()
 	case "test":
 		return ueTest(editor+"-Cmd", project, filepath.Join(root, "run/ue-test"))
 	case "editor":
@@ -75,7 +76,7 @@ func ue(sub string, args []string) error {
 		if tier == "" {
 			tier = "Plynula"
 		}
-		return ueCapture(sub, tier, editor, project, root)
+		return ueCapture(sub, tier, flag(args, "--only"), editor, project, root)
 	case "package":
 		platform := map[string]string{"mac": "Mac", "ios": "IOS", "android": "Android"}[flag(args, "--platform")]
 		if platform != "" {
@@ -86,8 +87,11 @@ func ue(sub string, args []string) error {
 				"-ubtargs=-WaitMutex -UBADisableRemote").Run()
 		}
 	}
-	return errors.New("usage: ue build | test | levels | smoke | shots | bench | video [--tier Plynula|Wow] | editor | run <map> | package --platform mac|ios|android")
+	return errors.New("usage: ue build | test | bake | levels | smoke | shots | bench | video [--tier Plynula|Wow] [--only cernastena|kotlina] | editor | run <map> | package --platform mac|ios|android")
 }
+
+// noMCP: unattended runs need no MCP server, and another editor may hold its port.
+const noMCP = "-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False"
 
 // ueTest runs the automation tests and trusts only the report: the editor exits 0 even when it ran nothing.
 func ueTest(editor, project, report string) error {
@@ -96,8 +100,7 @@ func ueTest(editor, project, report string) error {
 	}
 	cmd := exec.Command(editor, project, "-ExecCmds=Automation RunTests Sjezd; Quit", "-unattended", "-nopause", "-nosplash",
 		"-nullrhi", "-stdout", "-FullStdOutLogOutput", "-ReportExportPath="+report,
-		// tests need no MCP server, and an open editor may hold its port
-		"-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False")
+		noMCP)
 	out, runErr := cmd.CombinedOutput()
 	if err := os.WriteFile("run/ue-test.log", out, 0o644); err != nil {
 		return err
@@ -125,7 +128,7 @@ func ueTest(editor, project, report string) error {
 
 // ueCapture runs the game unattended: comparison shots, a ride of all disciplines by key presses with frame times,
 // or a short video. The game quits by itself.
-func ueCapture(kind, tier, editor, project, root string) error {
+func ueCapture(kind, tier, only, editor, project, root string) error {
 	targets := map[string]string{
 		"shots": filepath.Join(root, "docs/shots/ue", tier),
 		"bench": filepath.Join(root, "run/bench-"+tier+".json"),
@@ -136,14 +139,21 @@ func ueCapture(kind, tier, editor, project, root string) error {
 	if kind == "video" {
 		size = []string{"-ResX=1280", "-ResY=800"}
 	}
+	if only != "" { // a quick look at one track, not the set for the repo
+		target = map[string]string{"shots": filepath.Join(root, "run/look", tier), "bench": filepath.Join(root, "run/bench-"+tier+"-"+only+".json"),
+			"video": filepath.Join(root, "run/look/video-"+tier)}[kind]
+	}
 	if err := os.RemoveAll(target); err != nil {
 		return err
 	}
 	name := map[string]string{"shots": "Shots", "bench": "Bench", "video": "Video"}[kind]
-	args := append([]string{project, "/Game/Maps/Seda", "-game", "-windowed", "-unattended", "-nosplash", "-stdout", "-FullStdOutLogOutput",
-		"-SjezdTier=" + tier, "-Sjezd" + name + "=" + target}, size...)
+	args := append([]string{project, "/Game/Maps/CernaStena", "-game", "-windowed", "-unattended", "-nosplash", "-stdout", "-FullStdOutLogOutput",
+		"-SjezdTier=" + tier, noMCP, "-Sjezd" + name + "=" + target}, size...)
+	if only != "" {
+		args = append(args, "-SjezdOnly="+only)
+	}
 	out, runErr := exec.Command(editor, args...).CombinedOutput()
-	logFile := "run/ue-" + kind + ".log"
+	logFile := "run/ue-" + kind + "-" + tier + ".log" // both tiers may run at once
 	if err := os.WriteFile(logFile, out, 0o644); err != nil {
 		return err
 	}
@@ -159,6 +169,7 @@ func ueCapture(kind, tier, editor, project, root string) error {
 		fmt.Print(string(data))
 	case "video":
 		return command("ffmpeg", "-y", "-loglevel", "error", "-framerate", "30", "-i", filepath.Join(target, "%05d.png"),
+			"-f", "s16le", "-ar", "48000", "-ac", "2", "-i", filepath.Join(target, "sound.pcm"), "-c:a", "aac", "-b:a", "160k",
 			"-c:v", "libx264", "-crf", "23", "-pix_fmt", "yuv420p", target+".mp4").Run()
 	case "shots":
 		shots, err := filepath.Glob(filepath.Join(target, "*.png"))
@@ -166,9 +177,10 @@ func ueCapture(kind, tier, editor, project, root string) error {
 			return err
 		}
 		fmt.Printf("ue shots: %d images\n", len(shots))
-		if len(shots) != 16 {
+		if only == "" && len(shots) != 16 {
 			return errors.New("16 images expected, see " + logFile)
 		}
+		return measureShots(target, filepath.Join(root, "run/shots-measure", tier))
 	}
 	return nil
 }

@@ -1,5 +1,6 @@
 #include "Play/SjezdCamera.h"
 
+#include "SjezdSim/Const.h"
 #include "SjezdUnits.h"
 
 using SjezdUnits::BasisAt;
@@ -66,4 +67,30 @@ FSjezdView SjezdCamera::ViewOf(ESjezdDiscipline Discipline, const FSjezdPose& P,
 	V.Rot = FRotationMatrix::MakeFromXZ(Look, Up).Rotator();
 	V.Fov = Prof.Fov0 + Prof.Fov1 * FMath::Square(P.V / VRef);
 	return V;
+}
+
+void FSjezdFeel::Apply(ESjezdDiscipline Discipline, const FSjezdPose& P, const FSjezdLive& Live, double Dt, bool bCalm, FSjezdView& View)
+{
+	// amplitude = PerV * v * roughness [m], 18 to 35 Hz with speed
+	constexpr double PerV = 0.00022, IceRough = 0.6, HzMin = 18.0, HzMax = 35.0, RadPerM = 1.4;
+	constexpr double Rough[SJEZD_DISCIPLINES] = {1.0, 0.45, 0.8, 0.65};
+	// compression above 1.5 G lowers the skier's eye by up to 8 cm
+	constexpr double FromG = 1.5, FullG = 3.0, MaxDrop = 0.08, DropTau = 0.08;
+
+	const FRotationMatrix Axes(View.Rot);
+	const FVector Right = Axes.GetUnitAxis(EAxis::Y), Up = Axes.GetUnitAxis(EAxis::Z);
+	if (Discipline == ESjezdDiscipline::Sjezd)
+	{
+		const double Target = P.bAir ? 0.0 : MaxDrop * FMath::Clamp((Live.G - FromG) / (FullG - FromG), 0.0, 1.0);
+		Drop += (Target - Drop) * FMath::Min(1.0, Dt / DropTau);
+		View.Eye.Z -= Drop * SjezdUnits::CM;
+	}
+	if (bCalm || P.bAir) return;
+	const double Amp = PerV * P.V * Rough[static_cast<int32>(Discipline)] * (Live.Grip < 1.0 ? IceRough : 1.0);
+	Phase = FMath::Fmod(Phase + FMath::Lerp(HzMin, HzMax, FMath::Clamp(P.V / 40.0, 0.0, 1.0)) * Dt, 1000.0);
+	const double K = UE_DOUBLE_TWO_PI * Phase;
+	const double X = Amp * (0.6 * FMath::Sin(K) + 0.4 * FMath::Sin(1.37 * K + 1.3));
+	const double Y = Amp * (0.55 * FMath::Sin(1.13 * K + 0.4) + 0.45 * FMath::Sin(1.71 * K + 2.1));
+	View.Eye += (Right * X + Up * Y) * SjezdUnits::CM;
+	View.Rot = (FQuat(Axes.GetUnitAxis(EAxis::X), RadPerM * Amp * FMath::Sin(0.83 * K + 0.7)) * View.Rot.Quaternion()).Rotator();
 }

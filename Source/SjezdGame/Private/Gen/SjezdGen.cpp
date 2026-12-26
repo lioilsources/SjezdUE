@@ -1,5 +1,6 @@
 #include "Gen/SjezdGen.h"
 
+#include "Gen/SjezdGround.h"
 #include "SjezdSim/Const.h"
 #include "SjezdUnits.h"
 
@@ -15,7 +16,8 @@ namespace SjezdGenDetail
 	constexpr double Slice = 1.0;
 	// piste
 	constexpr int32 PisteCols = 65, PisteEdgeCols = 8;
-	constexpr double NetGap = 4.0, SideWidth = 40.0;
+	using SjezdGen::NetGap;
+	using SjezdGen::SideWidth;
 	// trough
 	constexpr int32 IcePoints = 28;
 	constexpr double WallH = 0.55, LipExtra = 0.15, Shell = 0.25;
@@ -36,53 +38,6 @@ namespace SjezdGenDetail
 		}
 		return Out;
 	}
-
-	/** Ground that stays below every part of a track. */
-	struct FGround
-	{
-		struct FPoint { FVector2D P; double Z, Clear; };
-		TArray<FPoint> Points; // [m]
-		double Drop, Slope, Cap;
-
-		double Height(const FVector2D& At) const
-		{
-			double H = UE_BIG_NUMBER, Near = UE_BIG_NUMBER, NearZ = 0.0;
-			for (const FPoint& Q : Points)
-			{
-				const double D = FVector2D::Distance(Q.P, At);
-				H = FMath::Min(H, Q.Z - Drop + Slope * FMath::Max(0.0, D - Q.Clear));
-				if (D < Near)
-				{
-					Near = D;
-					NearZ = Q.Z;
-				}
-			}
-			return FMath::Min(H, NearZ + Cap);
-		}
-
-		void Build(double Cell, double Margin, TArray<FSjezdMesh>& Out) const
-		{
-			FBox2D Box(ForceInit);
-			for (const FPoint& Q : Points) Box += Q.P;
-			Box = Box.ExpandBy(Margin);
-			const int32 Nx = FMath::CeilToInt32(Box.GetSize().X / Cell), Ny = FMath::CeilToInt32(Box.GetSize().Y / Cell);
-			FSjezdGrid Grid;
-			Grid.Cols = Ny + 1;
-			for (int32 I = 0; I <= Nx; ++I)
-			{
-				for (int32 K = 0; K <= Ny; ++K)
-				{
-					const FVector2D P = Box.Min + FVector2D(I, K) * Cell;
-					FSjezdVertex& V = Grid.Vertices.AddDefaulted_GetRef();
-					V.Pos = FVector(P, Height(P)) * CM;
-					V.UV = FVector2f(P.Y, P.X);
-					V.Color = FVector4f(0, 1, 1, 0);
-				}
-			}
-			Grid.ComputeNormals();
-			Grid.Emit(ESjezdPart::Ground, 400.0, Out);
-		}
-	};
 
 	/** Cross-section of the trough from left to right: wall top, ice points, wall top. */
 	struct FSection
@@ -142,7 +97,29 @@ double SjezdGen::TroughLip(const TrackFrame& Frame, double S)
 	return sjezd::trough_profile(0.0, Frame.bank(S), Frame.prop(Prop::rho, S, 0.0), sjezd::ICE.W / 2.0).w_lip;
 }
 
-TArray<FSjezdMesh> SjezdGen::BuildPiste(const sjezd::Piste& Piste)
+double SjezdGen::SnowHeight(const sjezd::Piste& Piste, double S, double U)
+{
+	const double Edge = Piste.frame.prop(Prop::W, S) / 2.0 + NetGap;
+	const double Beyond = FMath::Clamp(FMath::Abs(U) - Edge, 0.0, SideWidth - NetGap);
+	// 3 m up over 15 m, then 4 m over the rest, with wind-blown lumps growing behind the net
+	const double Rise = 3.0 * FMath::Min(Beyond / 15.0, 1.0) + 4.0 * FMath::Max(0.0, Beyond - 15.0) / (SideWidth - NetGap - 15.0);
+	const double Lumps = 1.2 * FMath::Min(Beyond / 12.0, 1.0) * FMath::PerlinNoise2D(FVector2D(U + 311.0, S) / 13.0);
+	return Piste.surface_y(S, FMath::Clamp(U, -Edge, Edge)) + Rise + Lumps;
+}
+
+SjezdGen::FGround SjezdGen::PisteGround(const sjezd::Piste& Piste)
+{
+	FGround Ground{{}, 3.0, 0.45, 60.0};
+	for (double S = 0.0; S < Piste.frame.length(); S += 4.0)
+	{
+		const FVector C = BasisAt(Piste.frame, S).C / CM;
+		// lower than the outer edge of the slope up to one cell behind it
+		Ground.Points.Add({FVector2D(C), C.Z, Piste.frame.prop(Prop::W, S) / 2.0 + SideWidth - PisteGroundCell});
+	}
+	return Ground;
+}
+
+TArray<FSjezdMesh> SjezdGen::BuildPisteSnow(const sjezd::Piste& Piste)
 {
 	using namespace SjezdGenDetail;
 	const TrackFrame& Frame = Piste.frame;
@@ -152,7 +129,7 @@ TArray<FSjezdMesh> SjezdGen::BuildPiste(const sjezd::Piste& Piste)
 	Snow.Cols = PisteCols;
 	for (double S : Stations(Frame))
 	{
-		const double W = Frame.prop(Prop::W, S), Edge = W / 2.0 + NetGap;
+		const double W = Frame.prop(Prop::W, S), Edge = W / 2.0 + NetGap, Line = Piste.line(S);
 		// the lip itself, painted over 4 m so that it can be seen in time
 		double Lip = 0.0;
 		for (double L : Piste.lips) Lip = FMath::Max(Lip, FMath::Abs(S - L) <= 2.0 ? 1.0 : 0.0);
@@ -164,17 +141,25 @@ TArray<FSjezdMesh> SjezdGen::BuildPiste(const sjezd::Piste& Piste)
 			const double Beyond = FMath::Max(0.0, 1.0 - static_cast<double>(FromEdge) / PisteEdgeCols) * (SideWidth - NetGap);
 			const double Inside = FMath::Lerp(-Edge, Edge, static_cast<double>(I - PisteEdgeCols) / (PisteCols - 1 - 2 * PisteEdgeCols));
 			const double U = Beyond > 0.0 ? Side * (Edge + Beyond) : Inside;
-			// 3 m up over 15 m, then 4 m over the rest
-			const double Rise = 3.0 * FMath::Min(Beyond / 15.0, 1.0) + 4.0 * FMath::Max(0.0, Beyond - 15.0) / (SideWidth - NetGap - 15.0);
-			const double Y = Piste.surface_y(S, FMath::Clamp(U, -Edge, Edge)) + Rise;
+			const double Y = SnowHeight(Piste, S, U);
 			FSjezdVertex& V = Snow.Vertices.AddDefaulted_GetRef();
 			V.Pos = AtHeight(Frame, S, U, Y);
 			V.UV = FVector2f(U, S);
+			V.UV1 = FVector2f(W / 2.0 - FMath::Abs(U), U - Line);
 			V.Color = FVector4f(1.0 - Frame.prop(Prop::grip, S), 1.0, FMath::Clamp((FMath::Abs(U) - W / 2.0) / NetGap, 0.0, 1.0), FMath::Abs(U) <= W / 2.0 ? Lip : 0.0);
 		}
 	}
 	Snow.ComputeNormals();
 	Snow.Emit(ESjezdPart::Snow, PieceLength, Out);
+	PisteGround(Piste).Build(PisteGroundCell, 300.0, Out);
+	return Out;
+}
+
+TArray<FSjezdMesh> SjezdGen::BuildPiste(const sjezd::Piste& Piste)
+{
+	using namespace SjezdGenDetail;
+	const TrackFrame& Frame = Piste.frame;
+	TArray<FSjezdMesh> Out = BuildPisteSnow(Piste);
 
 	FSjezdMesh Red, Blue, Net;
 	Red.Part = ESjezdPart::GateRed;
@@ -208,16 +193,6 @@ TArray<FSjezdMesh> SjezdGen::BuildPiste(const sjezd::Piste& Piste)
 		}
 	}
 	Out.Append({MoveTemp(Red), MoveTemp(Blue), MoveTemp(Net)});
-
-	FGround Ground{{}, 3.0, 0.45, 60.0};
-	constexpr double Cell = 16.0;
-	for (double S = 0.0; S < Frame.length(); S += 4.0)
-	{
-		const FVector C = BasisAt(Frame, S).C / CM;
-		// lower than the outer edge of the slope up to one cell behind it
-		Ground.Points.Add({FVector2D(C), C.Z, Frame.prop(Prop::W, S) / 2.0 + SideWidth - Cell});
-	}
-	Ground.Build(Cell, 300.0, Out);
 	return Out;
 }
 

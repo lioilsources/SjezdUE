@@ -24,3 +24,12 @@
 | 10.5 materiály jako kód | platí | `UMaterialEditingLibrary` a uzel `Custom` fungují z commandletu i s `-nullrhi`. |
 | 11.1 stupně | platí | Seznamy proměnných jsou v `Config/DefaultSjezdTiers.ini`; předpona `Default` je nutná, aby se soubor dostal do balíčku. |
 | 9.1 obloha | zjištěno | `SkyAtmosphere` je pod obzorem černá, z kopce je to vidět. Zakrývá to výšková mlha. |
+| 10.3 bake | platí | Commandlet vyrobí 112 sítí ze stejných generátorů jako šedá verze. `Content/Generated/STAMP.json` drží otisk geometrie; test `Sjezd.Gen.Stamp` pozná, že generátory a assety nesedí. |
+| 10.5 uzel `Custom` | zjištěno | Pomocné funkce HLSL jdou do pole `Preamble` (nové v 5.x). Uzel barvy vrcholu nemá výstup RGBA, alfa se připojuje zvlášť. |
+| 11.1 názvy cvarů | platí | Všechny proměnné v `Config/DefaultSjezdTiers.ini` engine zná. |
+| 11.1 výkon | změřeno | M1 Pro, 1920×1200, editor spuštěný jako hra: `Plynula` 76 fps (95. percentil 13,9 ms). `Wow` měl s TSR 67 % 27 fps, s 57 % 28,6 fps, s 50 % 30,4–30,9 fps (95. percentil 47 ms); platí 50 %. |
+| 11.2 jas | splněno | Slunce a stín odlišuje `ue shots` porovnáním se snímkem bez stínů, sníh pozná podle masky z materiálu. Cíl je průměr mediánů přes místa se stínem; jednotlivá místa kolísají o několik bodů. |
+| 11.3 podpovrchový rozptyl | nepoužito | Modrý stín dává barva světla oblohy. Cena rozptylu na M1 se neměřila. |
+| 11.5 Niagara přes MCP | odchylka | Rovnou náhradní cesta z plánu, instancované čtverce řízené z C++: systém vyrobený přes MCP by neměl generátor v kódu (UR5). |
+| 12 `USynthComponent` | platí | Zvuk počítá čistá třída `FSjezdDsp`, proto ho umí i testy a video (`ue video` má zvukovou stopu). Parametry jdou přes `SynthCommand`, ne přes atomické proměnné. |
+| 10.4 mapa Kotlina | odloženo do U5 | Do té doby se šedé koryto staví za běhu i v mapě `CernaStena`. |

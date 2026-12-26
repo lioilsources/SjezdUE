@@ -17,7 +17,7 @@ const usage = `usage: go run ./Tools/sjezdue <command>
   spec check --from <Sjezd>            compare the lock with HEAD of Sjezd
   spec gen                             refsim -> Spec/sjezd_spec.json -> Spec.gen.h
   sim build | run <name> | golden | hash | selftest
-  ue build | test | levels | editor | run <map> | package --platform mac|ios|android | smoke
+  ue build | test | bake | levels | editor | run <map> | package --platform mac|ios|android | smoke
   ue shots | bench | video [--tier Plynula|Wow]
   mcp tools | call <tool> [json]       talk to the running editor
   metrics add <key> <value>
