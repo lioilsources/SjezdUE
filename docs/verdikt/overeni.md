@@ -27,7 +27,7 @@
 | 10.3 bake | platí | Commandlet vyrobí 112 sítí ze stejných generátorů jako šedá verze. `Content/Generated/STAMP.json` drží otisk geometrie; test `Sjezd.Gen.Stamp` pozná, že generátory a assety nesedí. |
 | 10.5 uzel `Custom` | zjištěno | Pomocné funkce HLSL jdou do pole `Preamble` (nové v 5.x). Uzel barvy vrcholu nemá výstup RGBA, alfa se připojuje zvlášť. |
 | 11.1 názvy cvarů | platí | Všechny proměnné v `Config/DefaultSjezdTiers.ini` engine zná. |
-| 11.1 výkon | změřeno | M1 Pro, 1920×1200, editor spuštěný jako hra: `Plynula` 76 fps (95. percentil 13,9 ms). `Wow` měl s TSR 67 % 27 fps, s 57 % 28,6 fps, s 50 % 30,4–30,9 fps (95. percentil 47 ms); platí 50 %. |
+| 11.1 výkon | změřit znovu | **Neplatí pro 1920×1200:** engine okno větší než plocha (1512×982 bodů) potichu zmenšil na 1280×720, v tom rozlišení jsou i snímky. Opraveno přepínačem `-ForceRes`. Původní zápis, M1 Pro, editor spuštěný jako hra: `Plynula` 76 fps (95. percentil 13,9 ms). `Wow` měl s TSR 67 % 27 fps, s 57 % 28,6 fps, s 50 % 30,4–30,9 fps (95. percentil 47 ms); platí 50 %. |
 | 11.2 jas | splněno | Slunce a stín odlišuje `ue shots` porovnáním se snímkem bez stínů, sníh pozná podle masky z materiálu. Cíl je průměr mediánů přes místa se stínem; jednotlivá místa kolísají o několik bodů. |
 | 11.3 podpovrchový rozptyl | nepoužito | Modrý stín dává barva světla oblohy. Cena rozptylu na M1 se neměřila. |
 | 11.5 Niagara přes MCP | odchylka | Rovnou náhradní cesta z plánu, instancované čtverce řízené z C++: systém vyrobený přes MCP by neměl generátor v kódu (UR5). |
@@ -37,5 +37,6 @@
 | U5 Mesh Terrain | nezkoušeno | Volitelný pokus. Terén pod korytem dělá stejný generátor jako u sjezdovky a převis Kruhu řeší most. |
 | 13.2 iOS | sestaveno | Automatický podpis přes `CodeSigningTeam` v `Config/UserEngine.ini` mimo git. `.app` má 315 MB, minimum iOS 17. Pro TestFlight `sjezdue ue testflight`: balíček se znovu podepíše profilem pro obchod (`.ipa` 122 MB) a odešle přes `altool`; sestavit na strojích GitHubu nejde, engine tam není. Na zařízení zatím nespuštěno. |
 | 13.2 Android | sestaveno | APK má 139 MB, na zařízení zatím nespuštěno. NDK r28c (engine dovoluje r27c až r29), minimum Android 8, cíl SDK 35, jen arm64 a Vulkan. S `DisableEnginePluginsByDefault` je nutné zapnout plugin `AndroidPermission`, jinak spadne překlad Javy. Data se do APK dostanou jen s přepínačem `-package` a jen z výchozí složky `Saved/StagedBuilds`. |
-| 13.3 osy gravitace | čeká na zařízení | Engine 5.9 vrací vektor v osách X dopředu, Y doprava, Z nahoru a otáčí ho podle displeje sám. Podle zdrojáků mu na šířku nesedí znaménka; hodnoty v `Config/DefaultSjezdGyro.ini` jsou odvozené, ne změřené. |
+| 13.3 osy gravitace | čeká na zařízení | Engine 5.9 vrací vektor v osách X dopředu, Y doprava, Z nahoru a otáčí ho podle displeje sám. Podle zdrojáků mu na šířku nesedí znaménka; hodnoty v `Config/DefaultSjezdGyro.ini` jsou odvozené, ne změřené. Na iOS se na výšku znaménka neobrací, proto má vlastní řádek `SignsPortrait`. |
+| 13 hra na výšku | odchylka | Plán počítal jen se šířkou; Olin 27. 12. chce i výšku. Kamera jako na webu: úhel záběru svisle a pohled o 12° níž. Během jízdy se obraz neotáčí. Na zařízení zatím nespuštěno. |
 | 13.3 `SSjezdGyroTest` | odchylka | Není samostatný widget, je to režim HUD (tlačítko Gyro). Hodnoty píše i do logu zařízení. |

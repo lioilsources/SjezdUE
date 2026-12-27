@@ -53,6 +53,8 @@ private:
 	FSjezdDevices ReadDevices() const;
 	/** Phone: buttons, stick and tilt. */
 	void ReadPhone(double Dt, FSjezdDevices& Out);
+	/** Leaning into a turn must not turn the picture over. */
+	void HoldScreen(bool bHold);
 	void Restart(ESjezdDiscipline Discipline, bool bAssisted);
 	void PlaySound();
 	void PlaceView(double Dt);
@@ -62,6 +64,7 @@ private:
 	FSjezdTilt Tilt;
 	FSjezdTouch Touch;
 	double GyroLog = 0.0;
+	bool bHeld = false;
 	FSjezdHudModel Hud;
 	FSjezdFeel Feel;
 	FSjezdCues Cues;

@@ -204,7 +204,8 @@ func ueCapture(kind, tier, only, editor, project, root string) error {
 		return err
 	}
 	name := map[string]string{"shots": "Shots", "bench": "Bench", "video": "Video"}[kind]
-	args := append([]string{project, "/Game/Maps/Hory", "-game", "-windowed", "-unattended", "-nosplash", "-stdout", "-FullStdOutLogOutput",
+	// ForceRes: a window larger than the desktop in points silently became 1280x720
+	args := append([]string{project, "/Game/Maps/Hory", "-game", "-windowed", "-ForceRes", "-unattended", "-nosplash", "-stdout", "-FullStdOutLogOutput",
 		"-SjezdTier=" + tier, noMCP, "-Sjezd" + name + "=" + target}, size...)
 	if only != "" {
 		args = append(args, "-SjezdOnly="+only)

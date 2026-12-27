@@ -12,10 +12,12 @@ namespace SjezdTiltConst
 	}
 }
 
-void FSjezdTilt::Read(const FVector& Raw, double Dt)
+void FSjezdTilt::Read(const FVector& Raw, double Dt, bool bPortrait)
 {
 	if (Raw.SizeSquared() < 0.1) return; // no sample in this frame, or no sensor at all
-	const FVector G = (Raw * Signs).GetSafeNormal();
+	if (bPortrait != bWasPortrait) bLive = false; // turned over: the old neutral position means nothing
+	bWasPortrait = bPortrait;
+	const FVector G = (Raw * (bPortrait ? SignsPortrait : Signs)).GetSafeNormal();
 	Screen = FVector(G.Y, G.Z, -G.X);
 	const double NewRoll = FMath::Asin(FMath::Clamp(Screen.X, -1.0, 1.0)), NewPitch = FMath::Atan2(-Screen.Z, -Screen.Y);
 	const double K = bLive ? FMath::Min(1.0, Dt / SjezdTiltConst::Tau) : 1.0;

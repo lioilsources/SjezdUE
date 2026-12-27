@@ -53,9 +53,14 @@ bool FSjezdOrientationTest::RunTest(const FString&)
 	Pose.S = Gate.s - 20.0;
 	Pose.Y = Piste.surface_y(Pose.S, 0.0);
 	Pose.V = 20.0;
-	const FSjezdView View = SjezdCamera::ViewOf(ESjezdDiscipline::Sjezd, Pose, false);
+	const FSjezdView View = SjezdCamera::ViewOf(ESjezdDiscipline::Sjezd, Pose, false, 1.6);
 	const FVector Axis = SjezdUnits::BasisAt(Frame, Gate.s).C;
 	TestTrue(TEXT("gate 4 is on the right"), ((SjezdUnits::AtHeight(Frame, Gate.s, Gate.uc, Axis.Z / 100.0) - Axis) | FRotationMatrix(View.Rot).GetUnitAxis(EAxis::Y)) > 0.0);
+	// a tall screen keeps the angle of the profile, but vertically, and looks lower
+	const FSjezdView Tall = SjezdCamera::ViewOf(ESjezdDiscipline::Sjezd, Pose, false, 0.5);
+	auto Half = [](double Deg) { return FMath::Tan(FMath::DegreesToRadians(Deg) / 2.0); };
+	TestTrue(TEXT("vertical angle of the tall screen"), FMath::IsNearlyEqual(Half(Tall.Fov) / 0.5, Half(View.Fov), 1e-6));
+	TestTrue(TEXT("the tall screen looks lower"), Tall.Rot.Pitch < View.Rot.Pitch - 8.0);
 	return true;
 }
 

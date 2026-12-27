@@ -8,7 +8,7 @@ struct FSjezdView
 {
 	FVector Eye = FVector::ZeroVector;
 	FRotator Rot = FRotator::ZeroRotator;
-	/** Horizontal, the web uses FOVMODE_HORIZONTAL_FIXED too. */
+	/** Horizontal, whatever the shape of the screen. */
 	double Fov = 80.0;
 	/** Darkened edges after a wall touch, 0..1. */
 	double Flash = 0.0;
@@ -23,7 +23,8 @@ struct FSjezdContact
 namespace SjezdCamera
 {
 	FSjezdContact ContactOf(ESjezdDiscipline Discipline, const FSjezdPose& P);
-	FSjezdView ViewOf(ESjezdDiscipline Discipline, const FSjezdPose& P, bool bCalm);
+	/** Aspect = width over height; a tall screen takes the angle of the profile vertically and looks a little down, as on the web. */
+	FSjezdView ViewOf(ESjezdDiscipline Discipline, const FSjezdPose& P, bool bCalm, double Aspect);
 }
 
 /** What the rider feels on top of the plain view: shake and compression. Keeps its own time. */

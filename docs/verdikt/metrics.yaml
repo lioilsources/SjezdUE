@@ -129,6 +129,15 @@ ue_build_s:
     - value: "3.5"
       at: 2026-12-26T05:27
       spec_id: 71ea6275
+    - value: "758.8"
+      at: 2026-12-27T10:00
+      spec_id: 71ea6275
+    - value: "437.6"
+      at: 2026-12-27T10:58
+      spec_id: 71ea6275
+    - value: "375.3"
+      at: 2026-12-27T11:16
+      spec_id: 71ea6275
 ue_package_android_s:
     - value: "461.8"
       at: 2026-12-26T05:21
@@ -148,6 +157,9 @@ ue_package_ios_s:
       spec_id: 71ea6275
     - value: "293.5"
       at: 2026-12-26T05:08
+      spec_id: 71ea6275
+    - value: "2181.3"
+      at: 2026-12-26T13:25
       spec_id: 71ea6275
 ue_package_mac_s:
     - value: "921.0"

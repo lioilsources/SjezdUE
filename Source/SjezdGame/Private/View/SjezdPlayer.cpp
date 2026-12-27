@@ -53,6 +53,7 @@ void ASjezdPlayerController::BeginPlay()
 		FString Gyro;
 		FConfigCacheIni::LoadGlobalIniFile(Gyro, TEXT("SjezdGyro"));
 		GConfig->GetVector(ANSI_TO_TCHAR(FPlatformProperties::IniPlatformName()), TEXT("Signs"), Tilt.Signs, Gyro);
+		GConfig->GetVector(ANSI_TO_TCHAR(FPlatformProperties::IniPlatformName()), TEXT("SignsPortrait"), Tilt.SignsPortrait, Gyro);
 		Session.Reset(Session.Discipline, true);
 		bShowMouseCursor = !(PLATFORM_IOS || PLATFORM_ANDROID);
 	}
@@ -112,11 +113,11 @@ void ASjezdPlayerController::ReadPhone(double Dt, FSjezdDevices& Out)
 {
 	FVector Angles, Rate, Acceleration;
 	GetInputMotionState(Angles, Rate, Hud.RawGravity, Acceleration);
-	Tilt.Read(Hud.RawGravity, Dt);
 
 	int32 Width = 1, Height = 1;
 	GetViewportSize(Width, Height);
 	Touch.Aspect = static_cast<double>(Width) / FMath::Max(1, Height);
+	Tilt.Read(Hud.RawGravity, Dt, Touch.Portrait());
 	FSjezdFinger Fingers[FSjezdTouch::Fingers];
 	for (int32 I = 0; I < FSjezdTouch::Fingers; ++I)
 	{
@@ -125,7 +126,7 @@ void ASjezdPlayerController::ReadPhone(double Dt, FSjezdDevices& Out)
 		Fingers[I].At = FVector2D(X / FMath::Max(1, Width), Y / FMath::Max(1, Height));
 	}
 	const bool bTilt = Hud.bTilt && Tilt.Live();
-	const ESjezdButton Hit = Touch.Read(Fingers, FSjezdTouch::Buttons(Session.Phase, Session.PhaseT, Hud.bGyroTest), !bTilt);
+	const ESjezdButton Hit = Touch.Read(Fingers, FSjezdTouch::Buttons(Session.Phase, Session.PhaseT, Hud.bGyroTest, Touch.Portrait()), !bTilt);
 	switch (Hit)
 	{
 	case ESjezdButton::None: break;
@@ -141,6 +142,7 @@ void ASjezdPlayerController::ReadPhone(double Dt, FSjezdDevices& Out)
 		break;
 	default: Restart(static_cast<ESjezdDiscipline>(static_cast<int32>(Hit) - static_cast<int32>(ESjezdButton::Sjezd)), Session.bAssisted);
 	}
+	HoldScreen(Session.Phase == ESjezdPhase::Countdown || Session.Phase == ESjezdPhase::Run);
 	Out.Body = bTilt ? Tilt.Com() : Touch.Com;
 	Out.bPadAction |= Touch.bAction && Session.Phase == ESjezdPhase::Run;
 	// readings for Config/DefaultSjezdGyro.ini, visible in the console of the device
@@ -151,6 +153,16 @@ void ASjezdPlayerController::ReadPhone(double Dt, FSjezdDevices& Out)
 		UE_LOG(LogTemp, Display, TEXT("gyro raw %s screen %s roll %.1f pitch %.1f"), *Hud.RawGravity.ToCompactString(), *Tilt.Screen.ToCompactString(),
 			FMath::RadiansToDegrees(Tilt.Roll), FMath::RadiansToDegrees(Tilt.Pitch));
 	}
+}
+
+void ASjezdPlayerController::HoldScreen(bool bHold)
+{
+	if (bHold == bHeld) return;
+	bHeld = bHold;
+#if PLATFORM_IOS || PLATFORM_ANDROID
+	// both landscapes together: the platforms do not agree which one is the left one
+	FPlatformMisc::SetAllowedDeviceOrientation(!bHold ? EDeviceScreenOrientation::FullSensor : Touch.Portrait() ? EDeviceScreenOrientation::Portrait : EDeviceScreenOrientation::LandscapeSensor);
+#endif
 }
 
 void ASjezdPlayerController::HandleKeys()
@@ -205,7 +217,10 @@ void ASjezdPlayerController::PlaceView(double Dt)
 {
 	const FSjezdPose Pose = Session.Pose();
 	const FSjezdLive Live = Session.Run().Live();
-	FSjezdView View = SjezdCamera::ViewOf(Session.Discipline, Pose, Hud.bCalm);
+	int32 Width = 16, Height = 10;
+	GetViewportSize(Width, Height);
+	const double Aspect = static_cast<double>(FMath::Max(1, Width)) / FMath::Max(1, Height);
+	FSjezdView View = SjezdCamera::ViewOf(Session.Discipline, Pose, Hud.bCalm, Aspect);
 	Feel.Apply(Session.Discipline, Pose, Live, Dt, Hud.bCalm, View);
 	if (ASjezdPawn* Eye = GetPawn<ASjezdPawn>())
 	{
@@ -214,9 +229,7 @@ void ASjezdPlayerController::PlaceView(double Dt)
 		Eye->Camera->PostProcessSettings.MotionBlurAmount = Hud.bCalm ? 0.0f : 0.35f;
 		Eye->Camera->PostProcessSettings.VignetteIntensity = 0.25f + 0.9f * View.Flash;
 	}
-	int32 Width = 16, Height = 10;
-	GetViewportSize(Width, Height);
-	Rider->Update(Session.Discipline, Pose, Live, View, static_cast<double>(FMath::Max(1, Width)) / FMath::Max(1, Height), Dt);
+	Rider->Update(Session.Discipline, Pose, Live, View, Aspect, Dt);
 	Track->PlaceGhost(Session.Discipline, Session.GhostPose(), View.Eye, Hud.bGhost && Session.GhostVisible());
 }
 
