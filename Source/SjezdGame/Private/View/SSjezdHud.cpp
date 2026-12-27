@@ -68,6 +68,12 @@ void SSjezdHud::Construct(const FArguments&, const FSjezdHudModel* InModel)
 		const int32 N = Model->Session->Count();
 		return N > 0 ? FText::AsNumber(N) : FText::GetEmpty();
 	};
+	const TSharedRef<STextBlock> CardText = Text(20, [this] { return Model->bGyroTest ? Gyro() : Card(); }, "Regular");
+	CardText->SetWrapTextAt(TAttribute<float>::CreateLambda([this]
+	{
+		const FVector2f Size = GetTickSpaceGeometry().GetLocalSize();
+		return Size.X < Size.Y ? 0.78f * Size.X : 0.0f; // the lines are longer than a tall screen is wide
+	}));
 	SetVisibility(TAttribute<EVisibility>::CreateLambda([this] { return Model->bHidden ? EVisibility::Hidden : EVisibility::HitTestInvisible; }));
 	ChildSlot
 	[
@@ -93,7 +99,7 @@ void SSjezdHud::Construct(const FArguments&, const FSjezdHudModel* InModel)
 			.BorderBackgroundColor(FLinearColor(0.01f, 0.02f, 0.04f, 0.78f))
 			.Padding(FMargin(36, 24))
 			.Visibility_Lambda([this] { return !Model->bGyroTest && Card().IsEmpty() ? EVisibility::Hidden : EVisibility::HitTestInvisible; })
-			[Text(20, [this] { return Model->bGyroTest ? Gyro() : Card(); }, "Regular")]
+			[CardText]
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(28, 24)[Text(13, [this] { return Debug(); }, "Mono")]]
 	];
@@ -237,7 +243,7 @@ void SSjezdHud::PaintButtons(const FGeometry& Geometry, FSlateWindowElementList&
 	const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
 	const FSjezdSession& Ses = *Model->Session;
 	const FVector2D Size = Geometry.GetLocalSize();
-	for (const FSjezdButton& B : FSjezdTouch::Buttons(Ses.Phase, Ses.PhaseT, Model->bGyroTest))
+	for (const FSjezdButton& B : FSjezdTouch::Buttons(Ses.Phase, Ses.PhaseT, Model->bGyroTest, Size.X < Size.Y))
 	{
 		const FVector2D At = B.Box.Min * Size, Extent = B.Box.GetSize() * Size;
 		const bool bMain = B.Id == ESjezdButton::Start || B.Id == ESjezdButton::Again || static_cast<int32>(B.Id) - static_cast<int32>(ESjezdButton::Sjezd) == static_cast<int32>(Ses.Discipline);
@@ -250,7 +256,7 @@ void SSjezdHud::PaintButtons(const FGeometry& Geometry, FSlateWindowElementList&
 	}
 	if (Model->Touch->Origin)
 	{
-		const FVector2D O = *Model->Touch->Origin * Size, K = O + Model->Touch->Com * FVector2D(1, -1) * 0.18 * Size.Y;
+		const FVector2D O = *Model->Touch->Origin * Size, K = O + Model->Touch->Com * FVector2D(1, -1) * FSjezdTouch::Full * FMath::Min(Size.X, Size.Y);
 		for (const auto& [P, R, A] : {TTuple<FVector2D, double, float>(O, 60.0, 0.18f), {K, 26.0, 0.55f}})
 		{
 			FSlateDrawElement::MakeBox(Out, Layer, Geometry.ToPaintGeometry(FVector2f(2 * R, 2 * R), FSlateLayoutTransform(FVector2f(P - FVector2D(R, R)))), White, ESlateDrawEffect::None, FLinearColor(1, 1, 1, A));

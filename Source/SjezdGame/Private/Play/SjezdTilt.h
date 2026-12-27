@@ -8,12 +8,12 @@ class FSjezdTilt
 public:
 	/**
 	 * Signs that turn the engine's vector into gravity with X into the screen, Y right, Z up. They differ
-	 * between the platforms, see Config/DefaultSjezdGyro.ini.
+	 * between the platforms and on iOS also with the screen, see Config/DefaultSjezdGyro.ini.
 	 */
-	FVector Signs = FVector::OneVector;
+	FVector Signs = FVector::OneVector, SignsPortrait = FVector::OneVector;
 
 	/** Raw = gravity from GetInputMotionState, zero when the sensors are silent. */
-	void Read(const FVector& Raw, double Dt);
+	void Read(const FVector& Raw, double Dt, bool bPortrait);
 	/** The way the phone is held now becomes the neutral position. */
 	void Calibrate();
 	bool Live() const { return bLive; }
@@ -27,5 +27,5 @@ public:
 
 private:
 	double Roll0 = 0.0, Pitch0 = 0.0;
-	bool bLive = false;
+	bool bLive = false, bWasPortrait = false;
 };

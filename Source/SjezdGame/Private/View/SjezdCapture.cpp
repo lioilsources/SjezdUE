@@ -28,7 +28,9 @@ namespace SjezdCaptureDetail
 	{
 		TArray<FPlace> P;
 		for (int32 S : {5, 100, 176, 300, 430, 590, 980, 1250}) P.Add({ESjezdDiscipline::Sjezd, TEXT("cernastena"), S});
-		for (int32 S : {20, 95, 165, 290, 420, 670, 810, 960}) P.Add({ESjezdDiscipline::Bob, TEXT("kotlina"), S});
+		int32 Sled = static_cast<int32>(ESjezdDiscipline::Bob); // -SjezdSled=2 skeleton, 3 luge
+		FParse::Value(FCommandLine::Get(), TEXT("SjezdSled="), Sled);
+		for (int32 S : {20, 95, 165, 290, 420, 670, 810, 960}) P.Add({static_cast<ESjezdDiscipline>(FMath::Clamp(Sled, 1, 3)), TEXT("kotlina"), S});
 		// -SjezdOnly=<track> for quick looks
 		FString Only;
 		if (FParse::Value(FCommandLine::Get(), TEXT("SjezdOnly="), Only) && !Only.IsEmpty()) P.RemoveAll([&Only](const FPlace& A) { return Only != A.Track; });

@@ -97,14 +97,20 @@ void ASjezdRider::PlaceBody(ESjezdDiscipline Discipline, double Post, const FSje
 {
 	using namespace SjezdRiderDetail;
 	const double Th = FMath::Tan(FMath::DegreesToRadians(View.Fov) / 2.0), Tv = Th / Aspect, Scale = FMath::Min(Th, Tv) / 0.6;
+	// the parts are sized by the shorter side; on a tall screen they need the spacing of a 16:10 one
+	const double Side = Aspect < 1.0 ? 1.6 * Th : Th;
+	// the bottom of a tall view reaches under the snow: nearer and smaller looks the same and stays above it
+	const double Near = Aspect < 1.0 ? 0.35 : 1.0;
 	for (int32 I = 0; I < UE_ARRAY_COUNT(Parts); ++I)
 	{
 		const FPart& P = Parts[I];
 		const bool bShow = P.Discipline == Discipline && Post >= P.MinPost;
 		Body[I]->SetVisibility(bShow);
 		if (!bShow) continue;
-		const FVector Local = FVector(1.0, P.X * Th, FMath::Lerp(P.Y, P.YPost, Post) * Tv) * (P.Depth * CM);
-		Body[I]->SetWorldTransform(FTransform(View.Rot, View.Eye + View.Rot.RotateVector(Local), FVector(1.0, P.bMirror ? -1.0 : 1.0, 1.0) * (Scale * P.Size)));
+		// the cowl and the skis are cut off by the bottom edge, their rear ends must stay below it
+		const double Drop = Aspect >= 1.0 || P.Y > 0.0 ? 0.0 : Discipline == ESjezdDiscipline::Bob ? 0.24 : 0.05;
+		const FVector Local = FVector(1.0, P.X * Side, (FMath::Lerp(P.Y, P.YPost, Post) - Drop) * Tv) * (P.Depth * Near * CM);
+		Body[I]->SetWorldTransform(FTransform(View.Rot, View.Eye + View.Rot.RotateVector(Local), FVector(1.0, P.bMirror ? -1.0 : 1.0, 1.0) * (Scale * Near * P.Size)));
 	}
 }
 

@@ -24,9 +24,12 @@ public:
 	static constexpr int32 Fingers = 5;
 	/** Width of the screen over its height. */
 	double Aspect = 2.0;
+	bool Portrait() const { return Aspect < 1.0; }
 
 	/** What can be pressed now; the HUD draws the same list. */
-	static TArray<FSjezdButton> Buttons(ESjezdPhase Phase, double PhaseT, bool bGyroTest);
+	static TArray<FSjezdButton> Buttons(ESjezdPhase Phase, double PhaseT, bool bGyroTest, bool bPortrait);
+	/** Full deflection of the stick as a share of the shorter side, 70 px on the web. */
+	static constexpr double Full = 0.18;
 
 	/** Returns the button a finger has just landed on. */
 	ESjezdButton Read(TConstArrayView<FSjezdFinger> Now, TConstArrayView<FSjezdButton> Shown, bool bStick);

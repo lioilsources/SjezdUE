@@ -20,7 +20,7 @@ namespace SjezdCameraConst
 		{0.16, 0.11, 0.9, 85, 15, 0.04, -6},
 		{0.28, 0.28, 0.9, 82, 14, 0.04, 14},
 	};
-	constexpr double LookAhead = 12.0, VRef = 45.0;
+	constexpr double LookAhead = 12.0, VRef = 45.0, PortraitPitchDeg = -12.0;
 }
 
 FSjezdContact SjezdCamera::ContactOf(ESjezdDiscipline Discipline, const FSjezdPose& P)
@@ -31,7 +31,7 @@ FSjezdContact SjezdCamera::ContactOf(ESjezdDiscipline Discipline, const FSjezdPo
 	return {B.At(P.Lat, P.Y), B.N * FMath::Cos(P.Beta) - B.R * FMath::Sin(P.Beta), B.F};
 }
 
-FSjezdView SjezdCamera::ViewOf(ESjezdDiscipline Discipline, const FSjezdPose& P, bool bCalm)
+FSjezdView SjezdCamera::ViewOf(ESjezdDiscipline Discipline, const FSjezdPose& P, bool bCalm, double Aspect)
 {
 	using namespace SjezdCameraConst;
 	const FProfile& Prof = Profiles[static_cast<int32>(Discipline)];
@@ -45,7 +45,7 @@ FSjezdView SjezdCamera::ViewOf(ESjezdDiscipline Discipline, const FSjezdPose& P,
 	FVector VDir = B.F * FMath::Cos(P.Psi) + Side * FMath::Sin(P.Psi);
 	if (P.bAir) VDir = (FVector(VDir.X, VDir.Y, 0.0).GetSafeNormal() * P.Vh + FVector::UpVector * P.Vy).GetSafeNormal();
 	const FVector Dir = (Ahead * 0.7 + VDir * 0.3).GetSafeNormal();
-	const double Pitch = FMath::DegreesToRadians(Prof.AeroPitchDeg) * P.Post;
+	const double Pitch = FMath::DegreesToRadians(Prof.AeroPitchDeg * P.Post + (Aspect < 1.0 ? PortraitPitchDeg : 0.0));
 	const double Calm = bCalm ? 0.5 : 1.0;
 
 	FVector Look, Up;
@@ -66,6 +66,7 @@ FSjezdView SjezdCamera::ViewOf(ESjezdDiscipline Discipline, const FSjezdPose& P,
 	V.Eye = Contact.Pos + (Contact.Up * FMath::Lerp(Prof.Eye, Prof.EyeAero, P.Post) + Side * (Prof.ShiftCx * P.Cx)) * CM;
 	V.Rot = FRotationMatrix::MakeFromXZ(Look, Up).Rotator();
 	V.Fov = Prof.Fov0 + Prof.Fov1 * FMath::Square(P.V / VRef);
+	if (Aspect < 1.0) V.Fov = FMath::RadiansToDegrees(2.0 * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(V.Fov) / 2.0) * Aspect));
 	return V;
 }
 
